@@ -1,0 +1,6 @@
+route_id,from,to,profile,predicted_m,predicted_min_flat,predicted_min_hills,climb_m,stairs_on_route,stopwatch_min_trial1,stopwatch_min_trial2,google_maps_min,google_maps_m,date,start_time,weather,walker,notes
+R1,Health Center,Main Library,shortest,557,7.0,7.9,25.9,no,,,,,,,,,
+R2,Health Center,Main Library,accessible,994,12.4,12.3,26.4,no,,,,,,,,,
+R3,Recreation Center,Fine Arts Theatre,shortest,1329,16.6,23.5,11.0,yes,,,,,,,,,
+R4,Admissions & Registrar,Science Center,rain,842,10.5,10.4,12.7,no,,,,,,,,,
+R5,Computer Science Building,Student Union,shortest,773,9.7,10.3,26.1,no,,,,,,,,,

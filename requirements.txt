@@ -1,0 +1,4 @@
+matplotlib>=3.7
+pytest>=7
+# optional, only for real campus maps from OpenStreetMap:
+osmnx>=2.0

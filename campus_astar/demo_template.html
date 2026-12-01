@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --bg: #f7f7f5; --panel: #ffffff; --text: #191919; --text2: #666; --line: #e3e3e0;
+    --accent: #257de0; --route: #008a17; --ghost: #888; --frontier: #f47230; --closed: #257de0;
+    --stairs: #8c564b; --steep: #ec4647; --covered: #6a4ce2; --start: #008a17; --goal: #ec4647;
+  }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  header { padding: 14px 20px 6px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header p { margin: 4px 0 0; color: var(--text2); max-width: 980px; }
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 10px 20px 20px; }
+  @media (max-width: 900px) { .wrap { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; }
+  .mapbox { position: relative; }
+  #map { width: 100%; height: auto; display: block; user-select: none; touch-action: none; cursor: grab; background: #fafaf8; border-radius: 6px; }
+  #map.dragging { cursor: grabbing; }
+  .zoombar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+  .zoombar button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; }
+  .zoombar button.wide { width: auto; padding: 0 10px; font-size: 13px; }
+  .bld { cursor: pointer; }
+  .bld .hit { fill: transparent; }
+  .bld .dot { fill: #fff; stroke: #333; }
+  .bld:hover .dot { stroke: var(--accent); }
+  .bld.start .dot { fill: var(--start); stroke: #fff; } .bld.goal .dot { fill: var(--goal); stroke: #fff; }
+  .bld text { display: none; fill: var(--text); paint-order: stroke; stroke: #fff; stroke-linejoin: round; pointer-events: none; font-weight: 500; }
+  .bld:hover text, .bld.start text, .bld.goal text, svg.labels-all .bld text { display: block; }
+  .bld.start text { fill: var(--start); font-weight: 700; } .bld.goal text { fill: var(--goal); font-weight: 700; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text2); margin: 14px 0 6px; }
+  h2:first-child { margin-top: 0; }
+  label.tog { display: flex; gap: 8px; align-items: flex-start; padding: 4px 0; cursor: pointer; }
+  label.tog input { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+  label.tog small, .hint { color: var(--text2); display: block; font-size: 12px; }
+  select, input[type=number] { font: inherit; padding: 4px 6px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
+  select:disabled { color: #aaa; background: #f2f2f2; }
+  .row { display: flex; gap: 8px; align-items: center; margin: 4px 0; flex-wrap: wrap; }
+  .row > span:first-child { min-width: 64px; color: var(--text2); }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid #bbb; background: #fff; cursor: pointer; }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+  button:hover { filter: brightness(0.96); }
+  button:disabled { opacity: .5; cursor: default; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  .stat b { display: block; font-size: 18px; }
+  .stat span { color: var(--text2); font-size: 12px; }
+  #verdict { margin-top: 10px; padding: 8px 10px; border-radius: 8px; font-weight: 600; display: none; }
+  #verdict.ok { display: block; background: #e7f5ea; color: #075c17; }
+  #verdict.late { display: block; background: #fdeaea; color: #8e1d1d; }
+  #verdict.none { display: block; background: #f1f1f1; color: #333; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--text2); margin-top: 8px; }
+  .legend i { display: inline-block; width: 22px; height: 0; vertical-align: middle; margin-right: 5px; border-top: 3px solid; }
+  .legend i.dot { width: 10px; height: 10px; border-radius: 50%; border: none; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 4px; }
+  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th.l, td.l { text-align: left; }
+  td.trip { white-space: normal; min-width: 160px; }
+  th { color: var(--text2); font-weight: 500; }
+  #story { background: #fff8e6; border-color: #f2d48a; display: none; }
+  .muted { color: var(--text2); font-size: 12px; }
+  textarea { width: 100%; height: 90px; font: 11px/1.3 ui-monospace, Consolas, monospace; display: none; margin-top: 6px; }
+  .bad { color: #b3261e; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>__TITLE__: shortest isn't always best</h1>
+  <p>Click a building (circle) to set the <b style="color:var(--start)">start</b>, then another for the <b style="color:var(--goal)">destination</b>.
+  Hover a circle to see its name; scroll or use + / − to zoom (names appear when zoomed in) and drag to pan.
+  Flip the toggles and press <b>Run search</b> to watch the frontier spread and the route change.</p>
+</header>
+<div class="wrap">
+  <div>
+    <div class="card" id="story"></div>
+    <div class="card">
+      <div class="mapbox">
+        <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+        <div class="zoombar"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">−</button>
+          <button id="zfit" class="wide" title="Show the whole campus">Fit</button>
+          <button id="zlabels" class="wide" title="Show every building name">All names</button></div>
+      </div>
+      <div class="legend">
+        <span><i style="border-color:#aaa"></i>walkway</span>
+        <span><i style="border-color:var(--stairs);border-top-style:dotted;border-top-width:4px"></i>stairs</span>
+        <span><i style="border-color:var(--steep);border-top-style:dashed"></i>grade &gt; 8.33%</span>
+        <span><i style="border-color:var(--covered);border-top-width:5px"></i>covered</span>
+        <span><i style="border-color:#333;border-top-style:dashed;border-top-width:1px"></i>unlit</span>
+        <span><i class="dot" style="background:#fff;border:2px solid var(--frontier)"></i>frontier (open)</span>
+        <span><i class="dot" style="background:var(--closed);opacity:.7"></i>expanded (closed)</span>
+        <span><i style="border-color:var(--route);border-top-width:5px"></i>your route</span>
+        <span><i style="border-color:var(--ghost);border-top-style:dashed"></i>plain shortest route</span>
+        <span>shading = elevation (darker is higher); orange glow = class-change crowds (when “Between classes” is on)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Runs so far</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>#</th><th class="l">From → To</th><th class="l">Algorithm</th><th class="l">Heuristic</th><th class="l">Settings</th>
+          <th>Metres</th><th>Minutes</th><th>Expanded</th><th>Optimal?</th></tr></thead>
+        <tbody id="runs"></tbody></table></div>
+      <p class="muted">Rows are a fair comparison only when From → To and Settings match. “Optimal?” compares the path cost with Dijkstra under the same settings.</p>
+    </div>
+
+    <div class="card">
+      <h2>Batch mode</h2>
+      <p class="muted" style="margin-top:0">Runs many random building-to-building trips with the current toggles, for every algorithm and heuristic,
+        and checks each answer against Dijkstra. For every toggle combination at once, run
+        <code>python main.py batch --trips 300 --combos all</code>, which writes <code>results/batch.csv</code>.</p>
+      <div class="row"><span>Trips</span><input type="number" id="bn" value="200" min="10" max="2000" style="width:80px">
+        <span class="muted">seed</span><input type="number" id="bseed" value="1" style="width:60px">
+        <button class="primary" id="brun">Run batch</button>
+        <button id="bcopy" disabled>Copy CSV</button><a id="bdl" style="display:none" download="batch.csv">Download CSV</a></div>
+      <div id="bstatus" class="muted"></div>
+      <div class="scroll"><table id="btable" style="display:none">
+        <thead><tr><th class="l">Algorithm</th><th>Trips</th><th>Optimal %</th><th>Worst extra cost</th><th>Mean detour vs shortest</th>
+          <th>Mean expanded</th><th>vs Dijkstra</th><th>Mean ms</th></tr></thead><tbody></tbody></table></div>
+      <textarea id="bcsv" readonly></textarea>
+    </div>
+  </div>
+
+  <div>
+    <div class="card">
+      <h2>Trip</h2>
+      <div class="row"><span>From</span><select id="from"></select></div>
+      <div class="row"><span>To</span><select id="to"></select></div>
+      <div class="row"><button id="storyBtn">Load the story: crutches, 10 minutes</button></div>
+
+      <h2>What matters to you</h2>
+      <label class="tog"><input type="checkbox" id="avoidStairs"><div>Avoid stairs &amp; steep slopes<small>no steps, no grade over 8.33% (ADA ramp limit)</small></div></label>
+      <label class="tog"><input type="checkbox" id="dry"><div>Stay dry<small>uncovered paths count 1.6× when choosing the route</small></div></label>
+      <label class="tog"><input type="checkbox" id="night"><div>It's dark<small>unlit paths count 3× when choosing the route</small></div></label>
+      <label class="tog"><input type="checkbox" id="crowd"><div>Between classes<small>crowded paths count up to 3× when choosing, and slow your walk by up to 40% (assumed)</small></div></label>
+      <label class="tog"><input type="checkbox" id="hills"><div>Hill-aware walking time<small>Tobler's hiking function: uphill is slower, a gentle downhill is faster</small></div></label>
+
+      <h2>Search</h2>
+      <div class="row"><span>Algorithm</span><select id="algo">
+        <option value="astar">A*</option><option value="dijkstra">Dijkstra (uniform cost)</option>
+        <option value="greedy">Greedy best-first</option><option value="wastar">Weighted A*</option></select></div>
+      <div class="row" id="wrow" style="display:none"><span>w</span><input type="range" id="w" min="1" max="5" step="0.25" value="1.5"><b id="wval">1.5</b></div>
+      <div class="row"><span>Heuristic</span><select id="heur">
+        <option value="haversine">straight-line distance</option><option value="alt">landmarks (ALT)</option>
+        <option value="manhattan">Manhattan (not admissible)</option></select></div>
+      <div class="hint" id="hnote"></div>
+      <div class="row"><span>Speed</span><input type="range" id="speed" min="0" max="100" value="60"></div>
+      <div class="row"><button class="primary" id="run">Run search</button><button id="step">Step</button><button id="instant">Instant</button></div>
+
+      <h2>Result</h2>
+      <div class="stats">
+        <div class="stat"><b id="sLen">–</b><span>route length</span></div>
+        <div class="stat"><b id="sDet">–</b><span>vs plain shortest</span></div>
+        <div class="stat"><b id="sExp">–</b><span>nodes expanded</span></div>
+        <div class="stat"><b id="sFront">–</b><span>frontier size now</span></div>
+        <div class="stat"><b id="sTime">–</b><span id="sTimeLbl">walking time</span></div>
+        <div class="stat"><b id="sClimb">–</b><span>metres climbed</span></div>
+      </div>
+      <div class="row" style="margin-top:8px"><span>Pace</span><select id="pace">
+        <option value="80">typical student (80 m/min)</option>
+        <option value="50">on crutches (50 m/min, assumed)</option>
+        <option value="65">wheelchair, manual (65 m/min, assumed)</option></select></div>
+      <div class="row"><span>Class in</span><input type="number" id="deadline" value="10" min="1" max="60" style="width:60px"> min</div>
+      <div id="verdict"></div>
+      <p class="muted">Walking time uses its own model: distance ÷ pace, adjusted for hills (Tobler) when hill-aware is on and for crowds when
+        “Between classes” is on. Route-choice penalties such as “unlit 3×” change which route is picked, not how long it takes.
+        Crutch, wheelchair and crowd slow-down values are placeholders until you have field-check data.</p>
+    </div>
+  </div>
+</div>
+<script>
+/*__CORE__*/
+</script>
+<script>
+"use strict";
+{
+const DATA = /*__DATA__*/null;
+const G = buildGraph(DATA);
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const svg = $("map");
+const NSS = { "vector-effect": "non-scaling-stroke" };
+
+// ---------- projection to metres (SVG user units = metres)
+const lats = DATA.nodes.map(n => n.lat), lons = DATA.nodes.map(n => n.lon);
+const lat0 = (Math.min(...lats) + Math.max(...lats)) / 2, lon0 = (Math.min(...lons) + Math.max(...lons)) / 2;
+const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 111320;
+const P = new Map(DATA.nodes.map(n => [n.id, [(n.lon - lon0) * kx, -(n.lat - lat0) * ky]]));
+const xs = [...P.values()].map(p => p[0]), ys = [...P.values()].map(p => p[1]);
+const pad = 40, minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
+const W = Math.max(...xs) - minX + pad, H = Math.max(...ys) - minY + pad;
+const FULL = { x: minX, y: minY, w: W, h: H };
+let view = { ...FULL };
+svg.setAttribute("viewBox", `${minX} ${minY} ${W} ${H}`);
+svg.style.aspectRatio = `${W} / ${H}`;
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(e); return e;
+}
+const layerTerrain = el("g", {}), layerCrowd = el("g", {}), layerEdges = el("g", {}), layerGhost = el("g", {}),
+      layerSearch = el("g", {}), layerRoute = el("g", {}), layerBld = el("g", {});
+
+// ---------- terrain: inverse-distance-weighted elevation on a coarse grid
+if (G.elev.size) {
+  let pts = [...G.elev.keys()].map(n => [...P.get(n), G.elev.get(n)]);
+  if (pts.length > 1500) pts = pts.filter((_, i) => i % Math.ceil(pts.length / 1500) === 0);
+  const zs = pts.map(p => p[2]), zmin = Math.min(...zs), zmax = Math.max(...zs);
+  const nx = 48, ny = Math.max(8, Math.round(48 * H / W)), cw = W / nx, ch = H / ny;
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+    const x = minX + (i + .5) * cw, y = minY + (j + .5) * ch;
+    let num = 0, den = 0;
+    for (const [px, py, z] of pts) { const d2 = (px - x) ** 2 + (py - y) ** 2 + 1; const wt = 1 / (d2 * d2); num += wt * z; den += wt; }
+    const t = zmax > zmin ? (num / den - zmin) / (zmax - zmin) : 0;
+    el("rect", { x: x - cw / 2, y: y - ch / 2, width: cw * 1.02, height: ch * 1.02, "shape-rendering": "crispEdges",
+                 fill: "#3d4a3a", "fill-opacity": (0.03 + 0.28 * t).toFixed(3) }, layerTerrain);
+  }
+}
+// ---------- crowd glow and edges (stroke widths in screen pixels, so zooming keeps them thin)
+for (const [u, es] of G.adj) for (const e of es) {
+  if (u < e.to && e.crowd > 0.35) {
+    const [x1, y1] = P.get(u), [x2, y2] = P.get(e.to);
+    el("line", { x1, y1, x2, y2, stroke: "#f2a600", "stroke-opacity": (0.45 * e.crowd).toFixed(2), "stroke-width": 12, "stroke-linecap": "round", ...NSS }, layerCrowd);
+  }
+}
+const drawn = new Set();
+for (const [u, es] of G.adj) for (const e of es) {
+  const [x1, y1] = P.get(u), [x2, y2] = P.get(e.to);
+  let st = { stroke: "#aaa", "stroke-width": 1.6 };
+  if (e.stairs) st = { stroke: "var(--stairs)", "stroke-width": 3.5, "stroke-dasharray": "2 3" };
+  else if (e.slope > 8.33) st = { stroke: "var(--steep)", "stroke-width": 2.2, "stroke-dasharray": "7 4" };
+  else if (e.covered) st = { stroke: "var(--covered)", "stroke-width": 4 };
+  else if (!e.lit) st = { stroke: "#333", "stroke-width": 1.1, "stroke-dasharray": "5 4" };
+  const key = (u < e.to ? u + "|" + e.to : e.to + "|" + u) + st.stroke;
+  if (drawn.has(key)) continue;
+  drawn.add(key);
+  el("line", { x1, y1, x2, y2, "stroke-linecap": "round", ...st, ...NSS }, layerEdges);
+}
+// ---------- search markers (one circle per node, restyled during animation)
+const marks = new Map();
+for (const [n, [x, y]] of P) marks.set(n, el("circle", { cx: x, cy: y, r: 1, fill: "none", ...NSS }, layerSearch));
+
+// ---------- buildings: small circles; names only for start/goal, on hover, or when zoomed in
+const blds = [...G.names.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+const bldEls = new Map();
+for (const [id, name] of blds) {
+  const [x, y] = P.get(id), g = el("g", { class: "bld", transform: `translate(${x},${y})` }, layerBld);
+  el("circle", { class: "hit", r: 1 }, g);
+  el("circle", { class: "dot", r: 1, ...NSS, "stroke-width": 1.5 }, g);
+  const t = el("text", { x: 0, y: 0, "text-anchor": "middle" }, g);
+  t.textContent = name;
+  el("title", {}, g).textContent = name;
+  g.addEventListener("click", ev => { if (!dragMoved) pick(id); });
+  bldEls.set(id, g);
+}
+for (const sel of [$("from"), $("to")]) for (const [id, name] of blds) { const o = document.createElement("option"); o.value = id; o.textContent = name; sel.appendChild(o); }
+
+// ---------- zoom & pan: sizes are recomputed in metres-per-pixel so markers and text stay the same on screen
+let showAll = false;
+function pxPerUnit() { return (svg.clientWidth || 900) / view.w; }
+function applyView() {
+  svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+  const u = 1 / pxPerUnit();                      // metres per screen pixel
+  for (const c of marks.values()) c.setAttribute("r", 4.5 * u);
+  for (const g of bldEls.values()) {
+    g.querySelector(".hit").setAttribute("r", 11 * u);
+    g.querySelector(".dot").setAttribute("r", (g.classList.contains("start") || g.classList.contains("goal") ? 7 : 5) * u);
+    const t = g.querySelector("text");
+    t.setAttribute("y", -10 * u); t.setAttribute("style", `font-size:${12 * u}px;stroke-width:${3.5 * u}px`);
+  }
+  svg.classList.toggle("labels-all", showAll || view.w < FULL.w * 0.4);
+}
+function zoomAt(f, cx, cy) {
+  const nw = Math.min(FULL.w * 1.2, Math.max(FULL.w / 25, view.w * f)), k = nw / view.w;
+  view = { x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, w: nw, h: view.h * k };
+  applyView();
+}
+function svgPoint(ev) { const r = svg.getBoundingClientRect(); return [view.x + (ev.clientX - r.left) / r.width * view.w, view.y + (ev.clientY - r.top) / r.height * view.h]; }
+svg.addEventListener("wheel", ev => { ev.preventDefault(); const [x, y] = svgPoint(ev); zoomAt(ev.deltaY > 0 ? 1.2 : 1 / 1.2, x, y); }, { passive: false });
+let drag = null, dragMoved = false;
+svg.addEventListener("pointerdown", ev => { drag = { x: ev.clientX, y: ev.clientY, v: { ...view } }; dragMoved = false; });
+window.addEventListener("pointermove", ev => {
+  if (!drag) return;
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (!dragMoved && Math.hypot(dx, dy) < 4) return;
+  dragMoved = true; svg.classList.add("dragging");
+  const r = svg.getBoundingClientRect();
+  view = { ...drag.v, x: drag.v.x - dx / r.width * drag.v.w, y: drag.v.y - dy / r.height * drag.v.h };
+  applyView();
+});
+window.addEventListener("pointerup", () => { drag = null; svg.classList.remove("dragging"); setTimeout(() => { dragMoved = false; }, 0); });
+$("zin").onclick = () => zoomAt(1 / 1.5, view.x + view.w / 2, view.y + view.h / 2);
+$("zout").onclick = () => zoomAt(1.5, view.x + view.w / 2, view.y + view.h / 2);
+$("zfit").onclick = () => { view = { ...FULL }; applyView(); };
+$("zlabels").onclick = () => { showAll = !showAll; $("zlabels").textContent = showAll ? "Fewer names" : "All names"; applyView(); };
+new ResizeObserver(applyView).observe(svg);
+
+// ---------- state
+let start = blds[0][0], goal = blds[1][0], nextPick = "start";
+function pick(id) {
+  if (nextPick === "start") { start = id; nextPick = "goal"; } else { goal = id; nextPick = "start"; }
+  if (start === goal) return;
+  syncTrip(); runSearch(true);
+}
+function syncTrip() {
+  $("from").value = start; $("to").value = goal;
+  for (const [id, g] of bldEls) g.setAttribute("class", "bld" + (id === start ? " start" : id === goal ? " goal" : ""));
+  layerBld.appendChild(bldEls.get(start)); layerBld.appendChild(bldEls.get(goal));   // draw on top
+  applyView();
+}
+function syncAlgo() {
+  const a = $("algo").value;
+  $("wrow").style.display = a === "wastar" ? "" : "none";
+  $("heur").disabled = a === "dijkstra";
+  const scale = hScaleFor(opts());
+  $("hnote").textContent = a === "dijkstra" ? "Dijkstra uses no heuristic (h = 0), so this setting is ignored."
+    : $("heur").value === "manhattan" ? "Manhattan can overestimate on diagonal paths, so A* may miss the best route."
+    : $("heur").value === "alt" ? "Landmark distances use this exact setting's costs, in both directions, so h never overestimates."
+    : scale < 1 ? `Hill-aware: h = straight-line ÷ fastest walking speed (6 km/h on a −5% slope), i.e. ×${scale.toFixed(2)}, so it never overestimates.`
+    : "h = straight-line distance; every penalty is ≥ 1×, so h never overestimates.";
+}
+$("from").onchange = e => { start = e.target.value; syncTrip(); runSearch(true); };
+$("to").onchange = e => { goal = e.target.value; syncTrip(); runSearch(true); };
+$("algo").onchange = () => { syncAlgo(); runSearch(false); };
+$("w").oninput = () => { $("wval").textContent = $("w").value; };
+$("w").onchange = () => runSearch(false);
+for (const id of ["avoidStairs", "dry", "night", "crowd", "hills", "heur"]) $(id).onchange = () => { showCrowd(); syncAlgo(); runSearch(false); };
+function showCrowd() { layerCrowd.style.display = $("crowd").checked ? "" : "none"; }
+for (const id of ["pace", "deadline"]) $(id).oninput = () => showVerdict();
+
+function opts() { return { avoidStairs: $("avoidStairs").checked, dry: $("dry").checked, night: $("night").checked,
+                           crowd: $("crowd").checked, hills: $("hills").checked }; }
+function profileName(o) {
+  const parts = [o.avoidStairs && "step-free", o.dry && "dry", o.night && "night", o.crowd && "rush", o.hills && "hills"].filter(Boolean);
+  return parts.length ? parts.join(" + ") : "shortest";
+}
+const lmCache = new Map();
+function getLandmarks(o, cost) { const k = JSON.stringify(o); if (!lmCache.has(k)) lmCache.set(k, landmarks(G, cost)); return lmCache.get(k); }
+
+function linePath(path, attrs, layer) {
+  const d = path.map((n, i) => (i ? "L" : "M") + P.get(n).join(",")).join(" ");
+  return el("path", { d, fill: "none", "stroke-linecap": "round", "stroke-linejoin": "round", ...attrs, ...NSS }, layer);
+}
+function climbOf(path, cost) { return pathEdges(G, path, cost).reduce((c, e) => c + Math.max(0, e.rise), 0); }
+function minutesOf(path, cost) { const o = current.o; return walkMinutes(G, path, cost, +$("pace").value, { hills: o.hills, crowd: o.crowd }); }
+
+// ---------- animation
+let timer = null, current = null, stepIdx = 0, runNo = 0, finished = false;
+function clearSearch() {
+  if (timer) clearInterval(timer); timer = null;
+  for (const c of marks.values()) { c.setAttribute("fill", "none"); c.setAttribute("stroke", "none"); }
+  layerRoute.innerHTML = ""; layerGhost.innerHTML = "";
+}
+function prepare() {
+  const o = opts(), cost = makeCost(o), algo = $("algo").value, heuristic = algo === "dijkstra" ? "zero" : $("heur").value;
+  const lm = heuristic === "alt" ? getLandmarks(o, cost) : null;
+  const res = search(G, start, goal, cost, { algo, w: +$("w").value, heuristic, scale: hScaleFor(o), lm });
+  const opt = search(G, start, goal, cost, { algo: "dijkstra" });
+  const base = search(G, start, goal, makeCost({}), { algo: "astar" });
+  return { o, cost, res, opt, base, algo, heuristic, from: start, to: goal };
+}
+function paintStep(i) {
+  const ev = current.res.trace[i];
+  const c = marks.get(ev.node); c.setAttribute("fill", "var(--closed)"); c.setAttribute("fill-opacity", .7); c.setAttribute("stroke", "none");
+  for (const n of ev.opened) { const m = marks.get(n); const f = m.getAttribute("fill");
+    if (f === "none" || f === "#fff") { m.setAttribute("fill", "#fff"); m.setAttribute("stroke", "var(--frontier)"); m.setAttribute("stroke-width", 2); } }
+  $("sExp").textContent = i + 1; $("sFront").textContent = ev.frontier;
+}
+function finish() {
+  if (timer) clearInterval(timer); timer = null; finished = true;
+  const { res, base, opt, o, algo, heuristic, cost } = current;
+  for (; stepIdx < res.trace.length; stepIdx++) paintStep(stepIdx);
+  if (res.found && JSON.stringify(base.path) !== JSON.stringify(res.path))
+    linePath(base.path, { stroke: "var(--ghost)", "stroke-width": 3.5, "stroke-dasharray": "9 6" }, layerGhost);
+  if (res.found) {
+    linePath(res.path, { stroke: "#fff", "stroke-width": 9 }, layerRoute);
+    linePath(res.path, { stroke: "var(--route)", "stroke-width": 5.5 }, layerRoute);
+  }
+  $("sExp").textContent = res.expanded; $("sFront").textContent = res.trace.length ? res.trace[res.trace.length - 1].frontier : 0;
+  if (res.found) {
+    const d = res.length - base.length;
+    $("sLen").textContent = Math.round(res.length) + " m";
+    $("sDet").textContent = (d < 0.5 ? "same" : `+${Math.round(d)} m (+${(100 * d / base.length).toFixed(0)}%)`);
+    $("sClimb").textContent = climbOf(res.path, cost).toFixed(1) + " m";
+  } else { $("sLen").textContent = "no route"; $("sDet").textContent = "–"; $("sClimb").textContent = "–"; }
+  showVerdict();
+  const algoName = { astar: "A*", dijkstra: "Dijkstra", greedy: "Greedy", wastar: `Weighted A* (w=${$("w").value})` }[algo];
+  const hName = { zero: "none (h = 0)", haversine: "straight-line", alt: "ALT", manhattan: "Manhattan" }[heuristic];
+  const ok = res.found && Math.abs(res.cost - opt.cost) <= 1e-6 * Math.max(1, opt.cost);
+  const tr = document.createElement("tr");
+  const cells = [++runNo, `${G.names.get(current.from)} → ${G.names.get(current.to)}`, algoName, hName, profileName(o),
+    res.found ? Math.round(res.length) : "–", res.found ? minutesOf(res.path, cost).toFixed(1) : "–", res.expanded,
+    res.found ? (ok ? "yes" : "no, +" + (100 * (res.cost / opt.cost - 1)).toFixed(1) + "%") : "–"];
+  cells.forEach((v, i) => { const td = document.createElement("td"); td.textContent = v;
+    if (i >= 1 && i <= 4) td.className = "l" + (i === 1 ? " trip" : ""); if (i === 8 && !ok && res.found) td.className = "bad"; tr.appendChild(td); });
+  $("runs").prepend(tr);
+}
+function showVerdict() {
+  const v = $("verdict");
+  if (!current || !finished) { v.className = ""; return; }
+  const { res, cost, o } = current, dl = +$("deadline").value;
+  if (!res.found) { v.className = "none"; v.textContent = "No route meets these constraints."; $("sTime").textContent = "–"; return; }
+  const minutes = minutesOf(res.path, cost);
+  $("sTime").textContent = minutes.toFixed(1) + " min";
+  $("sTimeLbl").textContent = "walking time" + (o.hills || o.crowd ? ` (incl. ${[o.hills && "hills", o.crowd && "crowds"].filter(Boolean).join(" + ")})` : "");
+  if (minutes <= dl) { v.className = "ok"; v.textContent = `On time, with ${(dl - minutes).toFixed(1)} min to spare.`; }
+  else { v.className = "late"; v.textContent = `Late by ${(minutes - dl).toFixed(1)} min. Leave earlier or tell the instructor.`; }
+}
+function runSearch(animate) {
+  clearSearch(); current = prepare(); stepIdx = 0; finished = false;
+  for (const id of ["sLen", "sDet", "sTime", "sClimb"]) $(id).textContent = "…";
+  $("verdict").className = "";
+  if (!animate) { finish(); return; }
+  const delay = 5 + (100 - +$("speed").value) * 3;
+  timer = setInterval(() => { if (stepIdx >= current.res.trace.length) return finish(); paintStep(stepIdx++); }, delay);
+}
+$("run").onclick = () => runSearch(true);
+$("instant").onclick = () => runSearch(false);
+$("step").onclick = () => {
+  if (!current || timer || finished) { clearSearch(); current = prepare(); stepIdx = 0; finished = false; }
+  if (stepIdx < current.res.trace.length) paintStep(stepIdx++);
+  if (stepIdx >= current.res.trace.length) finish();
+};
+
+// ---------- batch mode
+let csvText = "";
+$("brun").onclick = () => {
+  const n = Math.max(10, Math.min(2000, +$("bn").value || 200)), o = opts();
+  $("brun").disabled = true; $("bstatus").textContent = `Running ${n} trips × ${BATCH_CONFIGS.length} algorithms with settings: ${profileName(o)}…`;
+  setTimeout(() => {
+    const t0 = performance.now();
+    const rows = batch(G, o, { n, seed: +$("bseed").value || 1, w: +$("w").value });
+    rows.forEach(r => { r.settings = profileName(o); });
+    const summ = summarizeBatch(rows);
+    const tb = $("btable").querySelector("tbody"); tb.innerHTML = "";
+    for (const s of summ) {
+      const tr = document.createElement("tr");
+      const vals = [s.config, `${s.reachable}/${s.trips}`, s.optimal_pct.toFixed(1), `+${s.max_subopt_pct.toFixed(1)}%`,
+        `+${s.mean_detour_pct.toFixed(1)}%`, s.mean_expanded.toFixed(1), s.vs_dijkstra.toFixed(2) + "×", s.mean_ms.toFixed(3)];
+      vals.forEach((v, i) => { const td = document.createElement("td"); td.textContent = v; if (i === 0) td.className = "l";
+        if (i === 2 && s.optimal_pct < 100) td.className = "bad"; tr.appendChild(td); });
+      tb.appendChild(tr);
+    }
+    $("btable").style.display = "";
+    csvText = toCSV(rows);
+    $("bcsv").value = csvText; $("bcsv").style.display = "block"; $("bcopy").disabled = false;
+    if (window.self === window.top) { try { const a = $("bdl"); a.href = URL.createObjectURL(new Blob([csvText], { type: "text/csv" })); a.style.display = ""; } catch (e) { /* downloads unavailable */ } }  // embedded viewers block downloads; Copy CSV still works
+    const adm = summ.filter(s => ["Dijkstra", "A* straight-line", "A* ALT"].includes(s.config)).every(s => s.optimal_pct === 100);
+    $("bstatus").textContent = `Done in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${rows.length} rows. ` +
+      (adm ? "Admissibility check passed: A* with straight-line and ALT was optimal on every trip." : "Admissibility check FAILED: see Optimal %.");
+    $("brun").disabled = false;
+  }, 30);
+};
+$("bcopy").onclick = async () => {
+  try { await navigator.clipboard.writeText(csvText); $("bcopy").textContent = "Copied"; }
+  catch (e) { $("bcsv").select(); $("bcopy").textContent = "Press Ctrl+C"; }
+  setTimeout(() => { $("bcopy").textContent = "Copy CSV"; }, 2000);
+};
+
+// ---------- the story preset
+const STORY = DATA.story || null;
+$("storyBtn").onclick = () => {
+  const s = STORY || { from: blds[0][0], to: blds[1][0] };
+  start = s.from; goal = s.to; syncTrip();
+  for (const id of ["dry", "night", "crowd", "hills", "avoidStairs"]) $(id).checked = false;
+  $("algo").value = "astar"; $("heur").value = "haversine"; syncAlgo(); showCrowd();
+  $("pace").value = "80"; $("deadline").value = 10;
+  const box = $("story"); box.style.display = "block";
+  box.innerHTML = "";
+  const b = document.createElement("b");
+  b.textContent = `Maya sprained her ankle and is leaving ${G.names.get(start)} on crutches. Class in ${G.names.get(goal)} starts in 10 minutes.`;
+  const d = document.createElement("div"); d.className = "muted"; d.style.marginTop = "4px";
+  d.textContent = "1) Press Run search: the usual shortest route. 2) Tick Avoid stairs & steep slopes and run again. " +
+    "3) Switch pace to on crutches. 4) Try Dijkstra, then A* with ALT, and compare nodes expanded in the runs table.";
+  box.append(b, d);
+  runSearch(true);
+};
+
+if (STORY && G.names.has(STORY.from) && G.names.has(STORY.to)) { start = STORY.from; goal = STORY.to; }
+syncTrip(); syncAlgo(); showCrowd(); applyView();
+runSearch(false);
+}
+</script>
+</body>
+</html>
