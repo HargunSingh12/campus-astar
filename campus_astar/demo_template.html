@@ -21,7 +21,7 @@
   .mapbox { position: relative; }
   #map { width: 100%; height: auto; display: block; user-select: none; touch-action: none; cursor: grab; background: #fafaf8; border-radius: 6px; }
   #map.dragging { cursor: grabbing; }
-  .zoombar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+  .zoombar { position: absolute; top: 6px; right: 6px; opacity: .92; display: flex; gap: 4px; }
   .zoombar button { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; }
   .zoombar button.wide { width: auto; padding: 0 10px; font-size: 13px; }
   .bld { cursor: pointer; }
@@ -193,8 +193,11 @@ const xs = [...P.values()].map(p => p[0]), ys = [...P.values()].map(p => p[1]);
 const pad = 40, minX = Math.min(...xs) - pad, minY = Math.min(...ys) - pad;
 const W = Math.max(...xs) - minX + pad, H = Math.max(...ys) - minY + pad;
 const FULL = { x: minX, y: minY, w: W, h: H };
-let view = { ...FULL };
-svg.setAttribute("viewBox", `${minX} ${minY} ${W} ${H}`);
+// Start zoomed out a little: the panel keeps its size, the campus is drawn smaller inside it.
+const ZOOM_OUT = 1.35;
+const HOME = { x: minX - W * (ZOOM_OUT - 1) / 2, y: minY - H * (ZOOM_OUT - 1) / 2, w: W * ZOOM_OUT, h: H * ZOOM_OUT };
+let view = { ...HOME };
+svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
 svg.style.aspectRatio = `${W} / ${H}`;
 
 function el(tag, attrs, parent) {
@@ -275,7 +278,7 @@ function applyView() {
   svg.classList.toggle("labels-all", showAll || view.w < FULL.w * 0.4);
 }
 function zoomAt(f, cx, cy) {
-  const nw = Math.min(FULL.w * 1.2, Math.max(FULL.w / 25, view.w * f)), k = nw / view.w;
+  const nw = Math.min(FULL.w * 2.5, Math.max(FULL.w / 25, view.w * f)), k = nw / view.w;
   view = { x: cx - (cx - view.x) * k, y: cy - (cy - view.y) * k, w: nw, h: view.h * k };
   applyView();
 }
@@ -295,7 +298,7 @@ window.addEventListener("pointermove", ev => {
 window.addEventListener("pointerup", () => { drag = null; svg.classList.remove("dragging"); setTimeout(() => { dragMoved = false; }, 0); });
 $("zin").onclick = () => zoomAt(1 / 1.5, view.x + view.w / 2, view.y + view.h / 2);
 $("zout").onclick = () => zoomAt(1.5, view.x + view.w / 2, view.y + view.h / 2);
-$("zfit").onclick = () => { view = { ...FULL }; applyView(); };
+$("zfit").onclick = () => { view = { ...HOME }; applyView(); };
 $("zlabels").onclick = () => { showAll = !showAll; $("zlabels").textContent = showAll ? "Fewer names" : "All names"; applyView(); };
 new ResizeObserver(applyView).observe(svg);
 

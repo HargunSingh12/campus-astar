@@ -163,7 +163,17 @@ def cmd_research(args):
 def cmd_field_template(args):
     from campus_astar.field import make_template
     G = load_graph(args)
-    rows = make_template(G, args.csv)
+    routes = None
+    if args.route:
+        routes = [(f"R{i + 1}", a, b, prof) for i, (a, b, prof) in enumerate(args.route)]
+    try:
+        rows = make_template(G, args.csv, routes) if routes else make_template(G, args.csv)
+    except KeyError as exc:
+        print(f"{exc}\nThe default routes use the sample campus's building names. On a real campus pass your own, e.g.\n"
+              '  python main.py field-template --place "..." --route "Leddy Library" "Erie Hall" shortest '
+              '--route "Leddy Library" "Erie Hall" accessible ...\n'
+              "Run `python main.py list --place ...` to see the building names.")
+        return
     for r in rows:
         print(f"{r['route_id']}: {r['from']} -> {r['to']} ({r['profile']}): {r['predicted_m']} m, "
               f"~{r['predicted_min_hills']} min with hills, {r['predicted_min_flat']} min flat")
@@ -277,6 +287,8 @@ def main(argv=None):
 
     ft = sub.add_parser("field-template", help="write the real-world check CSV with predictions")
     ft.add_argument("--csv", default="field_check.csv")
+    ft.add_argument("--route", nargs=3, action="append", metavar=("FROM", "TO", "PROFILE"),
+                    help="a route to walk (repeat 5 times); PROFILE is one of " + ", ".join(PROFILES))
     osm_opts(ft); ft.set_defaults(func=cmd_field_template)
 
     fa = sub.add_parser("field-analyze", help="compare stopwatch times with predictions")
