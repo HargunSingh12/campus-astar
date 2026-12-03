@@ -1,0 +1,67 @@
+Campus graph: 75 nodes, 242 directed edges, elevation yes
+
+[1] Detour cost of each profile vs shortest: 132 building-to-building trips
+Profile     Unreach% Changed% MeanDet% MedDet%*  MaxDet%  +min                    Gain  A*exp vsShort A*/Dij  h/C*
+------------------------------------------------------------------------------------------------------------------
+shortest         0.0      0.0      0.0      0.0        0  0.00                       -   18.0    1.00   0.41  0.73
+accessible       0.0     42.4     16.5     20.7      109  1.14            -100% stairs   21.4    1.19   0.49  0.64
+night            0.0     48.5      5.6      8.1       45  0.50              -72% unlit   20.7    1.15   0.46  0.64
+rain             0.0     50.0      3.4      5.5       30  0.36          -17% uncovered   25.8    1.43   0.58  0.49
+crowded          0.0     39.4      5.0      8.7       62  0.54     -23% crowd exposure   28.1    1.56   0.63  0.46
+time             0.0     12.9      0.5      3.7       11  0.07           -10% climbing   22.8    1.27   0.52  0.60
+* median detour among routes that actually changed. Gain = how much of the bad thing the profile avoids.
+
+[1b] Same, 300 random start/goal points
+Profile     Unreach% Changed% MeanDet% MedDet%*  MaxDet%  +min                    Gain  A*exp vsShort A*/Dij  h/C*
+------------------------------------------------------------------------------------------------------------------
+shortest         0.0      0.0      0.0      0.0        0  0.00                       -   14.0    1.00   0.35  0.75
+accessible       0.0     38.3     14.9     21.0      364  0.86            -100% stairs   17.0    1.21   0.45  0.66
+night            0.0     48.0      4.1      4.5       97  0.33              -81% unlit   15.4    1.10   0.39  0.69
+rain             0.0     41.0      2.2      4.0       22  0.21          -15% uncovered   20.8    1.49   0.52  0.52
+crowded          0.0     39.0      6.0     10.0       76  0.57     -25% crowd exposure   23.4    1.67   0.60  0.49
+time             0.0     12.7      0.7      4.2       29  0.07            -4% climbing   18.3    1.31   0.47  0.61
+* median detour among routes that actually changed. Gain = how much of the bad thing the profile avoids.
+
+[2] A* with different heuristics (300 random queries per profile)
+Profile    Heuristic      N  Optimal%  Subopt%  Expanded  vs h=0  h(s)/C*      ms
+---------------------------------------------------------------------------------
+shortest   zero         300     100.0     0.00      39.6    1.00     0.00   0.046
+shortest   haversine    300     100.0     0.00      14.0    0.35     0.75   0.038
+shortest   manhattan    300      85.7     0.42      10.2    0.26     0.94   0.037
+shortest   alt          300     100.0     0.00       8.7    0.22     0.95   0.048
+accessible zero         300     100.0     0.00      38.1    1.00     0.00   0.051
+accessible haversine    300     100.0     0.00      17.0    0.45     0.66   0.047
+accessible manhattan    300      90.7     0.18      13.0    0.34     0.83   0.045
+accessible alt          300     100.0     0.00       9.6    0.25     0.93   0.050
+rain       zero         300     100.0     0.00      39.6    1.00     0.00   0.048
+rain       haversine    300     100.0     0.00      20.8    0.52     0.52   0.054
+rain       manhattan    300     100.0     0.00      17.1    0.43     0.65   0.055
+rain       alt          300     100.0     0.00       9.0    0.23     0.94   0.051
+time       zero         300     100.0     0.00      39.4    1.00     0.00   0.069
+time       haversine    300     100.0     0.00      18.3    0.47     0.61   0.058
+time       manhattan    300      99.3     0.01      14.1    0.36     0.76   0.056
+time       alt          300     100.0     0.00       8.5    0.22     0.96   0.053
+
+[3] Weighted A* sweep on the campus (75 nodes)
+     w  Expanded  vs Dijk  MeanSub%  MaxSub%  Bound%  Optimal%      ms
+----------------------------------------------------------------------
+     1      14.0     0.35      0.00      0.0       0     100.0   0.055
+   1.1      12.0     0.30      0.05      3.6      10      93.3   0.049
+  1.25      10.5     0.26      0.44      5.7      25      74.0   0.046
+   1.5       8.7     0.22      1.37     26.7      50      62.0   0.038
+     2       7.6     0.19      3.02     26.7     100      51.0   0.035
+     3       7.2     0.18      4.27     50.4     200      46.0   0.036
+     5       7.1     0.18      5.25     54.2     400      44.3   0.034
+greedy       7.1     0.18      8.63    108.0    none      40.7   0.035
+
+[3b] Weighted A* sweep on a synthetic campus (6399 nodes)
+     w  Expanded  vs Dijk  MeanSub%  MaxSub%  Bound%  Optimal%      ms
+----------------------------------------------------------------------
+     1     936.5     0.29      0.00      0.0       0     100.0   4.199
+   1.1     698.7     0.22      0.03      0.6      10      79.5   3.450
+  1.25     351.5     0.11      0.97      5.7      25      17.0   1.186
+   1.5      70.2     0.02      3.87     13.2      50       4.0   0.304
+     2      56.1     0.02      5.43     13.9     100       3.0   0.251
+     3      54.9     0.02      6.30     18.1     200       4.0   0.262
+     5      54.8     0.02      7.43     25.4     400       3.5   0.251
+greedy      54.9     0.02      9.22     26.6    none       2.5   0.270

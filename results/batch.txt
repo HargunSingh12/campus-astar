@@ -1,0 +1,199 @@
+
+Batch: 300 random trips x 32 settings on 75-node campus
+Setting                             Algorithm                   N Optimal% MaxSub% Detour% Walk min Expanded vs Dijk
+--------------------------------------------------------------------------------------------------------------------
+shortest                            Dijkstra                  300    100.0     0.0     0.0     8.48     44.4    1.00
+shortest                            A* straight-line          300    100.0     0.0     0.0     8.48     17.9    0.40
+shortest                            A* ALT                    300    100.0     0.0     0.0     8.48     11.8    0.27
+shortest                            A* Manhattan              300     84.7    10.1     0.6     8.54     13.0    0.29
+shortest                            Greedy                    300     41.3    55.0     5.1     8.94      9.3    0.21
+shortest                            Weighted A* (w=1.5)       300     53.7    17.0     2.0     8.68     10.2    0.23
+hills                               Dijkstra                  300    100.0     0.0     0.7     8.75     44.2    1.00
+hills                               A* straight-line          300    100.0     0.0     0.7     8.75     23.0    0.52
+hills                               A* ALT                    300    100.0     0.0     0.7     8.75     11.6    0.26
+hills                               A* Manhattan              300    100.0     0.0     0.7     8.75     18.4    0.42
+hills                               Greedy                    300     38.7    58.6     5.1     9.68      9.3    0.21
+hills                               Weighted A* (w=1.5)       300     69.7     8.4     1.1     8.81     13.8    0.31
+rush                                Dijkstra                  300    100.0     0.0     4.7     9.97     44.2    1.00
+rush                                A* straight-line          300    100.0     0.0     4.7     9.97     27.8    0.63
+rush                                A* ALT                    300    100.0     0.0     4.7     9.97     12.3    0.28
+rush                                A* Manhattan              300     97.3     0.5     4.7     9.97     24.0    0.54
+rush                                Greedy                    300     31.0    81.8     5.1    10.39      9.3    0.21
+rush                                Weighted A* (w=1.5)       300     86.0     7.4     4.1     9.92     20.3    0.46
+rush+hills                          Dijkstra                  300    100.0     0.0     5.5    10.29     44.4    1.00
+rush+hills                          A* straight-line          300    100.0     0.0     5.5    10.29     31.0    0.70
+rush+hills                          A* ALT                    300    100.0     0.0     5.5    10.29     12.7    0.29
+rush+hills                          A* Manhattan              300    100.0     0.0     5.5    10.29     27.5    0.62
+rush+hills                          Greedy                    300     30.3   163.7     5.1    11.34      9.3    0.21
+rush+hills                          Weighted A* (w=1.5)       300     90.3     3.2     5.5    10.30     24.3    0.55
+dry                                 Dijkstra                  300    100.0     0.0     3.4     8.83     44.7    1.00
+dry                                 A* straight-line          300    100.0     0.0     3.4     8.83     25.9    0.58
+dry                                 A* ALT                    300    100.0     0.0     3.4     8.83     12.7    0.28
+dry                                 A* Manhattan              300     99.7     0.5     3.3     8.82     21.3    0.48
+dry                                 Greedy                    300     38.0    77.9     5.1     8.94      9.3    0.21
+dry                                 Weighted A* (w=1.5)       300     87.3    14.3     2.3     8.72     17.1    0.38
+dry+hills                           Dijkstra                  300    100.0     0.0     2.8     8.98     44.7    1.00
+dry+hills                           A* straight-line          300    100.0     0.0     2.8     8.98     28.9    0.65
+dry+hills                           A* ALT                    300    100.0     0.0     2.8     8.98     12.4    0.28
+dry+hills                           A* Manhattan              300    100.0     0.0     2.8     8.98     25.3    0.57
+dry+hills                           Greedy                    300     37.7    81.5     5.1     9.68      9.3    0.21
+dry+hills                           Weighted A* (w=1.5)       300     99.3     0.1     2.7     8.96     21.5    0.48
+dry+rush                            Dijkstra                  300    100.0     0.0     5.0    10.04     44.5    1.00
+dry+rush                            A* straight-line          300    100.0     0.0     5.0    10.04     33.1    0.74
+dry+rush                            A* ALT                    300    100.0     0.0     5.0    10.04     12.4    0.28
+dry+rush                            A* Manhattan              300    100.0     0.0     5.0    10.04     29.7    0.67
+dry+rush                            Greedy                    300     26.7    95.1     5.1    10.39      9.3    0.21
+dry+rush                            Weighted A* (w=1.5)       300     92.0    11.8     4.6    10.01     27.3    0.61
+dry+rush+hills                      Dijkstra                  300    100.0     0.0     5.4    10.33     44.7    1.00
+dry+rush+hills                      A* straight-line          300    100.0     0.0     5.4    10.33     35.4    0.79
+dry+rush+hills                      A* ALT                    300    100.0     0.0     5.4    10.33     12.7    0.29
+dry+rush+hills                      A* Manhattan              300    100.0     0.0     5.4    10.33     32.9    0.74
+dry+rush+hills                      Greedy                    300     26.3   181.8     5.1    11.34      9.3    0.21
+dry+rush+hills                      Weighted A* (w=1.5)       300    100.0     0.0     5.4    10.33     30.5    0.68
+night                               Dijkstra                  300    100.0     0.0     6.0     8.99     44.9    1.00
+night                               A* straight-line          300    100.0     0.0     6.0     8.99     20.4    0.46
+night                               A* ALT                    300    100.0     0.0     6.0     8.99     12.1    0.27
+night                               A* Manhattan              300     93.0     5.4     6.1     9.00     15.6    0.35
+night                               Greedy                    300     25.0   104.0     5.1     8.94      9.3    0.21
+night                               Weighted A* (w=1.5)       300     61.7    11.2     7.2     9.11     12.8    0.28
+night+hills                         Dijkstra                  300    100.0     0.0     6.1     9.31     44.9    1.00
+night+hills                         A* straight-line          300    100.0     0.0     6.1     9.31     25.0    0.56
+night+hills                         A* ALT                    300    100.0     0.0     6.1     9.31     12.3    0.27
+night+hills                         A* Manhattan              300     98.3     0.8     6.1     9.32     20.5    0.46
+night+hills                         Greedy                    300     25.0   188.4     5.1     9.68      9.3    0.21
+night+hills                         Weighted A* (w=1.5)       300     77.0     1.9     6.2     9.32     16.2    0.36
+night+rush                          Dijkstra                  300    100.0     0.0     6.8    10.27     44.5    1.00
+night+rush                          A* straight-line          300    100.0     0.0     6.8    10.27     30.3    0.68
+night+rush                          A* ALT                    300    100.0     0.0     6.8    10.27     12.4    0.28
+night+rush                          A* Manhattan              300    100.0     0.0     6.8    10.27     26.9    0.61
+night+rush                          Greedy                    300     25.0   146.3     5.1    10.39      9.3    0.21
+night+rush                          Weighted A* (w=1.5)       300     86.3     7.8     7.0    10.30     23.6    0.53
+night+rush+hills                    Dijkstra                  300    100.0     0.0     6.6    10.57     44.7    1.00
+night+rush+hills                    A* straight-line          300    100.0     0.0     6.6    10.57     33.6    0.75
+night+rush+hills                    A* ALT                    300    100.0     0.0     6.6    10.57     12.6    0.28
+night+rush+hills                    A* Manhattan              300    100.0     0.0     6.6    10.57     30.6    0.69
+night+rush+hills                    Greedy                    300     25.7   362.3     5.1    11.34      9.3    0.21
+night+rush+hills                    Weighted A* (w=1.5)       300     92.7     2.7     6.7    10.58     27.5    0.62
+night+dry                           Dijkstra                  300    100.0     0.0    10.1     9.35     45.1    1.00
+night+dry                           A* straight-line          300    100.0     0.0    10.1     9.35     27.3    0.61
+night+dry                           A* ALT                    300    100.0     0.0    10.1     9.35     12.9    0.29
+night+dry                           A* Manhattan              300    100.0     0.0    10.1     9.35     22.9    0.51
+night+dry                           Greedy                    300     21.3   164.4     5.1     8.94      9.3    0.21
+night+dry                           Weighted A* (w=1.5)       300     86.0    14.3     8.5     9.24     19.3    0.43
+night+dry+hills                     Dijkstra                  300    100.0     0.0    10.5     9.67     44.9    1.00
+night+dry+hills                     A* straight-line          300    100.0     0.0    10.5     9.67     30.3    0.67
+night+dry+hills                     A* ALT                    300    100.0     0.0    10.5     9.67     12.9    0.29
+night+dry+hills                     A* Manhattan              300    100.0     0.0    10.5     9.67     26.6    0.59
+night+dry+hills                     Greedy                    300     21.7   241.9     5.1     9.68      9.3    0.21
+night+dry+hills                     Weighted A* (w=1.5)       300     98.7     0.7     9.8     9.64     23.6    0.53
+night+dry+rush                      Dijkstra                  300    100.0     0.0    11.2    10.71     44.8    1.00
+night+dry+rush                      A* straight-line          300    100.0     0.0    11.2    10.71     34.9    0.78
+night+dry+rush                      A* ALT                    300    100.0     0.0    11.2    10.71     13.1    0.29
+night+dry+rush                      A* Manhattan              300    100.0     0.0    11.2    10.71     32.0    0.71
+night+dry+rush                      Greedy                    300     18.0   210.0     5.1    10.39      9.3    0.21
+night+dry+rush                      Weighted A* (w=1.5)       300     90.7    11.8     9.8    10.62     29.6    0.66
+night+dry+rush+hills                Dijkstra                  300    100.0     0.0    10.2    10.90     44.9    1.00
+night+dry+rush+hills                A* straight-line          300    100.0     0.0    10.2    10.90     37.0    0.83
+night+dry+rush+hills                A* ALT                    300    100.0     0.0    10.2    10.90     12.6    0.28
+night+dry+rush+hills                A* Manhattan              300    100.0     0.0    10.2    10.90     34.6    0.77
+night+dry+rush+hills                Greedy                    300     19.7   448.5     5.1    11.34      9.3    0.21
+night+dry+rush+hills                Weighted A* (w=1.5)       300     97.3     0.1     9.2    10.82     32.4    0.72
+step-free                           Dijkstra                  300    100.0     0.0    19.8     9.88     45.3    1.00
+step-free                           A* straight-line          300    100.0     0.0    19.8     9.88     22.6    0.50
+step-free                           A* ALT                    300    100.0     0.0    19.8     9.88     13.1    0.29
+step-free                           A* Manhattan              300     86.0     9.9    20.1     9.91     17.6    0.39
+step-free                           Greedy                    300     36.0    73.4    24.4    10.34     10.4    0.23
+step-free                           Weighted A* (w=1.5)       300     48.7    12.4    20.8     9.99     14.8    0.33
+step-free+hills                     Dijkstra                  300    100.0     0.0    19.8     9.97     45.0    1.00
+step-free+hills                     A* straight-line          300    100.0     0.0    19.8     9.97     27.1    0.60
+step-free+hills                     A* ALT                    300    100.0     0.0    19.8     9.97     13.2    0.29
+step-free+hills                     A* Manhattan              300    100.0     0.0    19.8     9.97     22.2    0.49
+step-free+hills                     Greedy                    300     36.0    82.5    24.4    10.50     10.4    0.23
+step-free+hills                     Weighted A* (w=1.5)       300     61.0     8.4    20.4    10.03     18.4    0.41
+step-free+rush                      Dijkstra                  300    100.0     0.0    27.3    11.94     45.1    1.00
+step-free+rush                      A* straight-line          300    100.0     0.0    27.3    11.94     33.2    0.74
+step-free+rush                      A* ALT                    300    100.0     0.0    27.3    11.94     13.8    0.31
+step-free+rush                      A* Manhattan              300     94.0     0.5    27.0    11.91     29.6    0.66
+step-free+rush                      Greedy                    300     27.7    79.4    24.4    12.00     10.4    0.23
+step-free+rush                      Weighted A* (w=1.5)       300     77.0     8.5    26.5    11.88     26.9    0.60
+step-free+rush+hills                Dijkstra                  300    100.0     0.0    26.8    11.99     45.0    1.00
+step-free+rush+hills                A* straight-line          300    100.0     0.0    26.8    11.99     35.1    0.78
+step-free+rush+hills                A* ALT                    300    100.0     0.0    26.8    11.99     13.7    0.31
+step-free+rush+hills                A* Manhattan              300    100.0     0.0    26.8    11.99     32.4    0.72
+step-free+rush+hills                Greedy                    300     29.0    89.9    24.4    12.20     10.4    0.23
+step-free+rush+hills                Weighted A* (w=1.5)       300     86.0     3.7    26.9    12.00     29.6    0.66
+step-free+dry                       Dijkstra                  300    100.0     0.0    20.8     9.97     45.4    1.00
+step-free+dry                       A* straight-line          300    100.0     0.0    20.8     9.97     29.7    0.65
+step-free+dry                       A* ALT                    300    100.0     0.0    20.8     9.97     12.8    0.28
+step-free+dry                       A* Manhattan              300    100.0     0.0    20.8     9.97     25.3    0.56
+step-free+dry                       Greedy                    300     35.7    87.4    24.4    10.34     10.4    0.23
+step-free+dry                       Weighted A* (w=1.5)       300     92.3     9.0    20.4     9.94     21.5    0.47
+step-free+dry+hills                 Dijkstra                  300    100.0     0.0    20.7    10.08     45.1    1.00
+step-free+dry+hills                 A* straight-line          300    100.0     0.0    20.7    10.08     32.8    0.73
+step-free+dry+hills                 A* ALT                    300    100.0     0.0    20.7    10.08     12.9    0.28
+step-free+dry+hills                 A* Manhattan              300    100.0     0.0    20.7    10.08     29.2    0.65
+step-free+dry+hills                 Greedy                    300     35.0    98.0    24.4    10.50     10.4    0.23
+step-free+dry+hills                 Weighted A* (w=1.5)       300    100.0     0.0    20.7    10.08     26.3    0.58
+step-free+dry+rush                  Dijkstra                  300    100.0     0.0    24.8    11.74     45.3    1.00
+step-free+dry+rush                  A* straight-line          300    100.0     0.0    24.8    11.74     37.4    0.83
+step-free+dry+rush                  A* ALT                    300    100.0     0.0    24.8    11.74     13.4    0.30
+step-free+dry+rush                  A* Manhattan              300    100.0     0.0    24.8    11.74     35.1    0.78
+step-free+dry+rush                  Greedy                    300     25.3    93.2    24.4    12.00     10.4    0.23
+step-free+dry+rush                  Weighted A* (w=1.5)       300     93.0    11.8    24.5    11.72     33.0    0.73
+step-free+dry+rush+hills            Dijkstra                  300    100.0     0.0    24.7    11.84     45.1    1.00
+step-free+dry+rush+hills            A* straight-line          300    100.0     0.0    24.7    11.84     38.8    0.86
+step-free+dry+rush+hills            A* ALT                    300    100.0     0.0    24.7    11.84     13.4    0.30
+step-free+dry+rush+hills            A* Manhattan              300    100.0     0.0    24.7    11.84     37.0    0.82
+step-free+dry+rush+hills            Greedy                    300     26.7   101.9    24.4    12.20     10.4    0.23
+step-free+dry+rush+hills            Weighted A* (w=1.5)       300    100.0     0.0    24.7    11.84     35.3    0.78
+step-free+night                     Dijkstra                  300    100.0     0.0    23.1    10.14     45.3    1.00
+step-free+night                     A* straight-line          300    100.0     0.0    23.1    10.14     25.1    0.55
+step-free+night                     A* ALT                    300    100.0     0.0    23.1    10.14     13.5    0.30
+step-free+night                     A* Manhattan              300     99.0     2.0    23.1    10.14     20.6    0.45
+step-free+night                     Greedy                    300     29.0   105.4    24.4    10.34     10.4    0.23
+step-free+night                     Weighted A* (w=1.5)       300     57.7    11.2    23.5    10.19     16.9    0.37
+step-free+night+hills               Dijkstra                  300    100.0     0.0    23.1    10.25     45.4    1.00
+step-free+night+hills               A* straight-line          300    100.0     0.0    23.1    10.25     28.9    0.64
+step-free+night+hills               A* ALT                    300    100.0     0.0    23.1    10.25     13.4    0.30
+step-free+night+hills               A* Manhattan              300    100.0     0.0    23.1    10.25     24.6    0.54
+step-free+night+hills               Greedy                    300     29.0   111.7    24.4    10.50     10.4    0.23
+step-free+night+hills               Weighted A* (w=1.5)       300     78.0     1.9    23.3    10.28     21.4    0.47
+step-free+night+rush                Dijkstra                  300    100.0     0.0    28.5    12.24     45.4    1.00
+step-free+night+rush                A* straight-line          300    100.0     0.0    28.5    12.24     35.1    0.77
+step-free+night+rush                A* ALT                    300    100.0     0.0    28.5    12.24     13.7    0.30
+step-free+night+rush                A* Manhattan              300     98.3     0.1    28.2    12.20     32.1    0.71
+step-free+night+rush                Greedy                    300     27.3   146.3    24.4    12.00     10.4    0.23
+step-free+night+rush                Weighted A* (w=1.5)       300     79.7     7.8    26.9    12.07     29.2    0.64
+step-free+night+rush+hills          Dijkstra                  300    100.0     0.0    27.6    12.22     45.4    1.00
+step-free+night+rush+hills          A* straight-line          300    100.0     0.0    27.6    12.22     37.1    0.82
+step-free+night+rush+hills          A* ALT                    300    100.0     0.0    27.6    12.22     13.9    0.31
+step-free+night+rush+hills          A* Manhattan              300    100.0     0.0    27.6    12.22     34.9    0.77
+step-free+night+rush+hills          Greedy                    300     28.7   145.5    24.4    12.20     10.4    0.23
+step-free+night+rush+hills          Weighted A* (w=1.5)       300     89.3     2.7    27.7    12.23     32.2    0.71
+step-free+night+dry                 Dijkstra                  300    100.0     0.0    26.5    10.44     45.4    1.00
+step-free+night+dry                 A* straight-line          300    100.0     0.0    26.5    10.44     31.4    0.69
+step-free+night+dry                 A* ALT                    300    100.0     0.0    26.5    10.44     14.0    0.31
+step-free+night+dry                 A* Manhattan              300    100.0     0.0    26.5    10.44     27.1    0.60
+step-free+night+dry                 Greedy                    300     26.7   164.4    24.4    10.34     10.4    0.23
+step-free+night+dry                 Weighted A* (w=1.5)       300     89.0     9.0    25.4    10.37     23.5    0.52
+step-free+night+dry+hills           Dijkstra                  300    100.0     0.0    26.4    10.56     45.4    1.00
+step-free+night+dry+hills           A* straight-line          300    100.0     0.0    26.4    10.56     34.2    0.75
+step-free+night+dry+hills           A* ALT                    300    100.0     0.0    26.4    10.56     14.1    0.31
+step-free+night+dry+hills           A* Manhattan              300    100.0     0.0    26.4    10.56     30.8    0.68
+step-free+night+dry+hills           Greedy                    300     26.0   161.5    24.4    10.50     10.4    0.23
+step-free+night+dry+hills           Weighted A* (w=1.5)       300     97.3     1.0    25.6    10.51     28.1    0.62
+step-free+night+dry+rush            Dijkstra                  300    100.0     0.0    26.9    12.06     45.3    1.00
+step-free+night+dry+rush            A* straight-line          300    100.0     0.0    26.9    12.06     38.5    0.85
+step-free+night+dry+rush            A* ALT                    300    100.0     0.0    26.9    12.06     13.2    0.29
+step-free+night+dry+rush            A* Manhattan              300    100.0     0.0    26.9    12.06     36.3    0.80
+step-free+night+dry+rush            Greedy                    300     23.0   210.0    24.4    12.00     10.4    0.23
+step-free+night+dry+rush            Weighted A* (w=1.5)       300     90.7    11.8    25.6    11.96     34.5    0.76
+step-free+night+dry+rush+hills      Dijkstra                  300    100.0     0.0    26.3    12.14     45.2    1.00
+step-free+night+dry+rush+hills      A* straight-line          300    100.0     0.0    26.3    12.14     39.9    0.88
+step-free+night+dry+rush+hills      A* ALT                    300    100.0     0.0    26.3    12.14     13.0    0.29
+step-free+night+dry+rush+hills      A* Manhattan              300    100.0     0.0    26.3    12.14     38.3    0.85
+step-free+night+dry+rush+hills      Greedy                    300     24.3   203.7    24.4    12.20     10.4    0.23
+step-free+night+dry+rush+hills      Weighted A* (w=1.5)       300     97.3     0.1    25.3    12.07     36.9    0.82
+
+Admissibility check: PASSED, every A* (straight-line and ALT) route was optimal in every setting.
+Rows: results/batch.csv   Summary: results/batch_summary.csv

@@ -1,0 +1,38 @@
+
+Synthetic campus with 98 nodes
+Algorithm                 N  Optimal%  Subopt%  Expanded  vs Dijk  Frontier       ms
+------------------------------------------------------------------------------------
+A*                      100     100.0     0.00      17.5     0.34      14.8    0.050
+Dijkstra                100     100.0     0.00      52.2     1.00      15.4    0.072
+Greedy best-first       100      40.0     4.27       7.8     0.15      11.8    0.026
+BFS                     100      42.0     3.43      51.8     0.99      13.5    0.030
+Weighted A* (w=1.5)     100      48.0     2.12       9.3     0.18      12.4    0.027
+
+Synthetic campus with 399 nodes
+Algorithm                 N  Optimal%  Subopt%  Expanded  vs Dijk  Frontier       ms
+------------------------------------------------------------------------------------
+A*                      100     100.0     0.00      70.1     0.32      32.0    0.171
+Dijkstra                100     100.0     0.00     216.8     1.00      30.3    0.275
+Greedy best-first       100      18.0     7.43      15.7     0.07      22.0    0.057
+BFS                     100      22.0     3.54     218.2     1.01      26.6    0.121
+Weighted A* (w=1.5)     100      31.0     2.62      19.6     0.09      23.6    0.060
+
+Synthetic campus with 1600 nodes
+Algorithm                 N  Optimal%  Subopt%  Expanded  vs Dijk  Frontier       ms
+------------------------------------------------------------------------------------
+A*                      100     100.0     0.00     220.3     0.30      61.6    0.573
+Dijkstra                100     100.0     0.00     736.5     1.00      58.4    1.053
+Greedy best-first       100       9.0     6.97      26.8     0.04      38.0    0.100
+BFS                     100      13.0     4.02     735.9     1.00      49.9    0.563
+Weighted A* (w=1.5)     100      15.0     2.52      36.7     0.05      42.6    0.121
+
+Synthetic campus with 6399 nodes
+Algorithm                 N  Optimal%  Subopt%  Expanded  vs Dijk  Frontier       ms
+------------------------------------------------------------------------------------
+A*                      100     100.0     0.00     844.7     0.29     127.8    3.013
+Dijkstra                100     100.0     0.00    2954.2     1.00     116.1    6.335
+Greedy best-first       100       5.0     9.20      52.3     0.02      76.6    0.275
+BFS                     100       4.0     5.16    2973.2     1.01      98.5    3.440
+Weighted A* (w=1.5)     100       6.0     3.74      68.1     0.02      84.3    0.297
+
+Chart saved to results/scaling.png

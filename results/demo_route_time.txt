@@ -1,0 +1,12 @@
+Graph: 75 nodes, 242 directed edges | profile: time
+From Health Center  ->  To Main Library   (straight line 396 m)
+
+A*                   length     557 m  (~ 7.0 min)  cost     662  expanded    18    0.142 ms
+Dijkstra             length     557 m  (~ 7.0 min)  cost     662  expanded    38    0.110 ms
+Greedy best-first    length     580 m  (~ 7.3 min)  cost     686  expanded     8    0.049 ms
+BFS                  length     557 m  (~ 7.0 min)  cost     662  expanded    39    0.083 ms
+
+vs shortest route: +0 m (+0.0%, ~0.0 min)
+
+A* route via: Health Center -> Main Library
+Saved map to results/route_time.png

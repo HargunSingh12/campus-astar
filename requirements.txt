@@ -1,0 +1,5 @@
+matplotlib>=3.7
+pytest>=7
+# optional, only for real campus maps from OpenStreetMap:
+osmnx>=2.0
+scikit-learn>=1.3   # osmnx needs it to snap buildings to the nearest walkway on an unprojected graph
