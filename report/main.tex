@@ -1,0 +1,666 @@
+\documentclass[12pt]{article}
+
+% packages
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,urlcolor=blue,linkcolor=blue!60!black,citecolor=blue!60!black]{hyperref}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage[none]{hyphenat} % no hyphens at line breaks
+\sloppy
+
+\setlist{itemsep=2pt,topsep=4pt}
+\captionsetup{font=small,labelfont=bf,labelsep=period}
+\graphicspath{{figures/}}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt}
+
+\newtheorem{claim}{Claim}
+\algrenewcommand\alglinenumber[1]{\footnotesize #1}
+\algrenewcommand\algorithmicrequire{\textbf{Input}}
+\newcommand{\fillin}[1]{\textcolor{red}{\textbf{[FILL IN #1]}}}
+
+\title{\textbf{Shortest Isn't Always Best\\ Context Aware Campus Routing with A* Search}}
+\author{Team T07\\[2pt]
+\small Hargun Singh, Shivam Khajuria, Aryankumar R. Patel, Duc Hien Nguyen\\[4pt]
+COMP 8700 Introduction to Artificial Intelligence, Fall 2026\\
+University of Windsor\\[4pt]
+\small \href{https://github.com/HargunSingh12/campus-astar}{Source code on GitHub} \quad
+\href{https://www.youtube.com/watch?v=PguA8ptUZjQ}{Demo video on YouTube}}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% ABSTRACT
+\begin{abstract}
+\noindent
+Map apps pick the shortest walk. That fails you if you are on crutches, walking at night or caught in the rain. We
+measure what a better route costs and how it changes the search that finds it. We model a campus as a weighted
+directed graph. Every segment stores stairs, slope, lighting, cover and crowding. We define six cost profiles. They are
+shortest, step free, night, dry, class change rush and hill aware walking time. The core AI technique is informed
+search. We run A* with two admissible heuristics, scaled great circle distance and ALT landmarks. We compare it with
+Dijkstra's algorithm, greedy best first search, breadth first search, weighted A* and an inadmissible Manhattan
+heuristic. On a sample campus of 75 nodes the step free profile changes 42\% of building to building trips. It adds
+16.5\% distance on average and up to 109\%. Night routing removes 72\% of unlit metres for 5.6\% more walking.
+Penalties the distance heuristic cannot see make it looser. Tightness falls from 0.73 to 0.46, and A* expands up to
+56\% more nodes. ALT brings tightness back to between 0.93 and 0.96 and stays optimal in every query. Manhattan is wrong
+in up to 14\% of queries. We repeated the study on the OpenStreetMap graph of the University of Windsor (648 nodes).
+The same patterns hold, and 30\% of trips have no step free route.
+\end{abstract}
+
+% 1 INTRODUCTION
+\section{Introduction}
+\label{sec:intro}
+
+Imagine a student who sprained an ankle. They leave the health centre on crutches and class starts in the library in
+ten minutes. On our sample campus the shortest route is 557\,m. It climbs an 11.3\% grade. A wheelchair ramp may
+not be steeper than 8.33\%, or 1 in 12~\cite{ada2010}. The shortest route this student can use is 994\,m, which is
+78\% longer. A planner that only knows distance gives no warning.
+
+Campus wayfinding is hard. In a peer reviewed survey of 170 students and visitors, people rated it moderately
+difficult, and newcomers struggled most~\cite{iftikhar2020}. Wheelchair users have it worse. Under a wheelchair
+profile a city sidewalk network splits into many disconnected pieces~\cite{bolten2021}. So routing for different users
+is a family of shortest path problems, one for each cost function.
+
+\paragraph{Problem statement.} You have a walkable campus graph and a user profile that gives each segment a cost. Find
+the cheapest route between two places. Then measure two things. First, how much longer the profile's route is than the
+shortest route and what hazard it avoids. Second, how the profile changes the work the search algorithm does.
+
+\paragraph{Research question.} \emph{When a walking route has to be step free, dry, lit, away from crowds or hill
+aware, how much longer is it than the plain shortest route? What does the extra distance buy? And how does the new cost
+function change the A* search that finds it?} We split this into five smaller questions.
+\begin{itemize}
+  \item[Q1] How much longer is each context aware route than the shortest one?
+  \item[Q2] What hazard does each detour remove?
+  \item[Q3] How does each profile change the effort of A* with a distance heuristic?
+  \item[Q4] Can a profile aware admissible heuristic win that effort back and stay optimal?
+  \item[Q5] How much path quality does weighted A* give up for speed?
+\end{itemize}
+
+\paragraph{Contributions.} Hargun Singh built the search and graph code. Shivam Khajuria ran the experiments. Aryankumar
+R. Patel built the map loading and the demo. Duc Hien Nguyen did the literature review and the tests
+(Appendix~\ref{app:team}). The project delivers four things.
+(1) A campus graph model with six cost profiles that combine into 32 settings.
+(2) Proofs that scaled great circle distance and ALT are consistent under every profile, plus numerical checks on
+every node. This includes a hill aware profile where the unscaled heuristic is \emph{not} admissible.
+(3) A reproducible study of detour cost, hazard avoided and search effort. It covers a sample campus, synthetic
+campuses of up to 6,399 nodes and the real University of Windsor walking network.
+(4) An interactive HTML demo that runs offline. Its search code is tested against the Python code.
+
+% 2 BACKGROUND
+\section{Background and Related Work}
+\label{sec:background}
+
+\paragraph{Search foundations.} Route finding is the textbook example of state space search~\cite{russell2021}.
+Breadth first search (BFS) finds the path with the fewest edges and ignores cost. Dijkstra's
+algorithm~\cite{dijkstra1959}, also called uniform cost search, expands nodes in order of path cost $g(n)$. It is
+optimal when costs are not negative. A*~\cite{hart1968} orders nodes by $f(n)=g(n)+h(n)$, where $h$ estimates the cost
+still to go. If $h$ never overestimates, we call it admissible, and A* returns an optimal path. If $h$ is also
+consistent, meaning $h(u)\le c(u,v)+h(v)$, A* expands each node at most once. Greedy best first search uses $h$ alone.
+It is fast but not optimal. Weighted A*~\cite{pohl1970} uses $f=g+w\,h$ with $w>1$. Its path costs at most $w$ times
+the optimal cost.
+
+\paragraph{Faster shortest paths.} Bast et al.~\cite{bast2015} survey route planning on transport networks, including
+A*, ALT and contraction hierarchies. ALT stands for A*, Landmarks and Triangle inequality~\cite{goldberg2005}. It
+stores exact distances to and from a few landmark nodes and turns them into lower bounds. Strasser and
+Zeitz~\cite{strasser2019} show that A* gets faster as its heuristic gets tighter. Cohen et al.~\cite{cohen2017} learn
+admissible heuristics from graph embeddings. These methods aim at whole cities. On a campus we care about something
+else. How does a heuristic behave when the cost function changes for each user?
+
+\paragraph{Accessible pedestrian routing.} AccessMap~\cite{bolten2016} routes on sidewalks with costs built from curb
+ramps, slope and construction. Bolten and Caspi~\cite{bolten2021} show that one network gives different best paths,
+and different reachable areas, to different users. Walden et al.~\cite{walden2026} model a college campus as a graph.
+They compare wheelchair paths from their own algorithm with Dijkstra. \"Unal et al.~\cite{unal2026} build an A*
+router with adjustable costs on OpenStreetMap. In their walking study, older adults preferred routes that avoid
+barriers.
+
+\paragraph{Data.} OSMnx~\cite{boeing2017osmnx} downloads walking networks from OpenStreetMap~\cite{osm}. Walking
+networks wind less than driving networks~\cite{boeing2017circuity}, so straight line distance is a fairly tight
+heuristic for walkers. OpenStreetMap often lacks sidewalk and accessibility tags~\cite{mobasheri2018}. We come back to
+this limit later. Tobler's hiking function~\cite{tobler1993} gives walking speed as a function of slope.
+
+\paragraph{Gap.} Each of these works builds a router for one need or studies one user group. We found no study that
+measures all of the following on one campus with one method. What each need costs in distance. What it buys in hazard
+avoided. What it does to the search. And whether common heuristics stay admissible.
+
+% 3 METHOD
+\section{Problem Formulation and Methodology}
+\label{sec:method}
+
+\subsection{Campus graph}
+A campus is a directed graph $G=(V,E)$. Each node $v\in V$ is a path junction or building entrance with latitude,
+longitude and elevation. Each directed edge $e=(u,v)$ is a walkable segment. It stores its length $\ell(e)$ in metres,
+three flags (\texttt{stairs}, \texttt{lit}, \texttt{covered}), its absolute grade $s(e)$ in percent, its signed rise
+$r(e)$ in metres and a crowd level $\kappa(e)\in[0,1]$. Rise is positive uphill, and the reverse edge gets $-r(e)$.
+When the code adds an edge, it raises the length to at least the great circle distance between its ends, so
+$\ell(u,v)\ge d(u,v)$. The proofs below depend on this.
+
+We use three graphs.
+\begin{itemize}
+  \item \textbf{Sample campus.} This one works offline. It has 75 nodes, 242 directed edges and 12 named buildings,
+  built from a seeded, slightly bent grid. A 26\,m ``Library Hill'' has a stair shortcut and a switchback ramp. There
+  is a second hill, a covered arcade and some unlit paths. Covered paths make up 10.6\% of path length and unlit paths
+  15.3\%. A synthetic hill model with a little random roughness gives the elevations.
+  \item \textbf{University of Windsor.} This is the real OpenStreetMap walking network, downloaded with OSMnx. It has
+  648 nodes and 1,654 directed edges. Elevation comes from the Open Topo Data API~\cite{opentopodata}.
+  \item \textbf{Synthetic campuses.} These are seeded grids of 98 to 6,399 nodes with some edges dropped and some
+  diagonals added. We use them to test scaling.
+\end{itemize}
+
+\paragraph{Slopes.} Grade is $|z(v)-z(u)|/\ell(u,v)$. An elevation grid of 10 to 30\,m is coarser than a short path. So
+we only trust elevation grades on edges of at least 10\,m, and we cap them at 35\%. OpenStreetMap \texttt{incline} and
+\texttt{highway=steps} tags win when they exist.
+
+\paragraph{Crowding.} No open foot traffic data exists for the campus. During a class change we use a stand in,
+$\kappa(e)=\max_{b\in B}\exp\!\big(-d_b^2/(2r^2)\big)$. Here $B$ is a set of busy buildings such as the library, the
+student union and large lecture halls. $d_b$ is the distance from the segment midpoint to building $b$, and $r=90$\,m.
+
+\subsection{Search problem}
+\begin{itemize}
+  \item \textbf{States} are the nodes $V$, the walker's current location.
+  \item \textbf{The initial state} is the start node $s$, a building entrance or the node nearest a clicked point.
+  \item \textbf{Actions} from $u$ walk any outgoing segment $(u,v)$ whose profile cost is finite.
+  \item \textbf{The transition model} moves the walker from $u$ to $v$.
+  \item \textbf{The goal test} checks whether the current node is the goal $t$.
+  \item \textbf{Path cost} is the sum of profile costs $c_P(e)$ over the route's edges (Table~\ref{tab:profiles}).
+\end{itemize}
+Edge costs do not change over time. So this is a fixed shortest path problem between one start and one goal.
+
+\begin{table}[t]
+\centering
+\caption{Cost profiles. Each one maps a segment $e$ to a cost in metre equivalents. $\alpha_P$ is the largest
+constant with $c_P(e)\ge\alpha_P\,\ell(e)$ for every edge. It scales the distance heuristic.}
+\label{tab:profiles}
+\small
+\begin{tabularx}{\textwidth}{@{}l X c@{}}
+\toprule
+Profile & Cost $c_P(e)$ and reason & $\alpha_P$ \\
+\midrule
+shortest & $\ell(e)$, the baseline & 1 \\
+step free (accessible) & $\infty$ on stairs or if $s(e)>8.33\%$ (ADA ramp limit), $1.5\,\ell(e)$ if $5\%<s(e)\le8.33\%$, else $\ell(e)$ & 1 \\
+night & $3\,\ell(e)$ if unlit, else $\ell(e)$ & 1 \\
+dry (rain) & $1.6\,\ell(e)$ if uncovered, else $\ell(e)$ & 1 \\
+class change rush & $(1+2\kappa(e))\,\ell(e)$ & 1 \\
+hill aware time & $\ell(e)\cdot v_\text{flat}/v_\text{Tobler}(g)$ with $v_\text{Tobler}(g)=6e^{-3.5|g+0.05|}$\,km/h and $g=r(e)/\ell(e)$ & 0.84 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+We chose the night, dry and rush multipliers ourselves. They are preferences, not measurements. They decide which route
+wins, not how long the walk takes. The code computes walking time on its own as distance divided by pace, 80\,m/min by
+default. It multiplies by Tobler's factor when hills matter and by $(1+0.4\kappa)$ during a class change. You can
+combine profiles by multiplying their factors, and $\infty$ always wins. That gives $2^5=32$ settings.
+
+Only the hill aware profile can cost less than the length. Tobler's function peaks at 6\,km/h on a gentle 5\% downhill
+grade. That beats the flat speed $v_\text{flat}=6e^{-0.175}\approx5.04$\,km/h. So the smallest cost per metre is
+$\alpha=5.04/6\approx0.84$.
+
+\subsection{Algorithms}
+All weighted searches share one best first core (Algorithm~\ref{alg:bestfirst}). Its priority is
+$f(n)=a\,g(n)+b\,h(n)$. Dijkstra uses $(a,b)=(1,0)$, A* uses $(1,1)$, weighted A* uses $(1,w)$ with $w$ from 1.1 to 5,
+and greedy best first uses $(0,1)$. The frontier is a binary heap. Old entries stay in the heap, and the loop skips them
+when it pops them. Ties go to the entry pushed first. BFS uses a plain queue and ignores cost, but it never walks a
+forbidden edge. Every run records nodes expanded, nodes generated, the largest frontier size and clock time.
+
+\begin{algorithm}[t]
+\caption{Best first search core (\texttt{search.py}, \texttt{\_best\_first})}
+\label{alg:bestfirst}
+\small
+\begin{algorithmic}[1]
+\Require graph $G$, start $s$, goal $t$, cost $c_P$, weights $(a,b)$, heuristic $h$
+\State $g[s]\gets0$, $\text{parent}[s]\gets\text{nil}$, $\text{frontier}\gets\{(b\,h(s),s)\}$, $\text{closed}\gets\emptyset$
+\While{frontier not empty}
+  \State $(\cdot,u)\gets$ pop minimum from frontier
+  \If{$u\in\text{closed}$} \textbf{continue} \Comment{old heap entry}
+  \EndIf
+  \State add $u$ to closed and add 1 to expanded
+  \If{$u=t$} \Return path from parent pointers
+  \EndIf
+  \ForAll{edges $e=(u,v)$ with $c_P(e)<\infty$ and $v\notin\text{closed}$}
+    \If{$g[u]+c_P(e)<g[v]$}
+      \State $g[v]\gets g[u]+c_P(e)$ and $\text{parent}[v]\gets u$
+      \State push $(a\,g[v]+b\,h(v),\,v)$ onto frontier
+    \EndIf
+  \EndFor
+\EndWhile
+\State \Return failure \Comment{no route under this profile}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Heuristics and why they are admissible}
+We compare four heuristics. The first is $h=0$, which turns A* into Dijkstra. The second is scaled great circle
+(haversine) distance, $h_\text{hav}(n)=\alpha_P\,d(n,t)$. The third is Manhattan distance, the north to south plus east
+to west great circle distance scaled by $\alpha_P$. We include it on purpose as an inadmissible control. The fourth is
+ALT with $k=4$ landmarks spread out by farthest point selection. We take the maximum of ALT and $h_\text{hav}$.
+
+\begin{claim}[Scaled haversine is consistent for every profile]
+If $c_P(e)\ge\alpha_P\,\ell(e)$ for all edges, then $h(n)=\alpha_P\,d(n,t)$ is consistent.
+\end{claim}
+\begin{proof}
+Take any edge $(u,v)$. By construction $\ell(u,v)\ge d(u,v)$. By the triangle inequality on the sphere
+$d(u,t)\le d(u,v)+d(v,t)$. So $h(u)=\alpha_P d(u,t)\le\alpha_P d(u,v)+\alpha_P d(v,t)\le\alpha_P\ell(u,v)+h(v)\le
+c_P(u,v)+h(v)$. Since $h(t)=0$, consistency gives admissibility.
+\end{proof}
+\noindent For the hill aware profile the unscaled haversine ($\alpha=1$) is \emph{not} admissible. A gentle downhill
+segment costs less than its length. That is why the code multiplies by $0.84$.
+
+\begin{claim}[ALT is consistent for every profile]
+Let $\delta_P$ be the exact profile cost. For a landmark $L$, both $\delta_P(n,L)-\delta_P(t,L)$ and
+$\delta_P(L,t)-\delta_P(L,n)$ are consistent lower bounds on $\delta_P(n,t)$. So is their maximum over all landmarks and
+$h_\text{hav}$.
+\end{claim}
+\begin{proof}
+The triangle inequality on shortest path costs gives $\delta_P(n,L)\le\delta_P(n,t)+\delta_P(t,L)$. So the first term
+is a lower bound, and the second term follows the same way. For consistency of the first term, note
+$\delta_P(u,L)\le c_P(u,v)+\delta_P(v,L)$. Subtract $\delta_P(t,L)$ from both sides to get $h(u)\le c_P(u,v)+h(v)$.
+The maximum of consistent heuristics is consistent.
+\end{proof}
+\noindent ALT is built from the profile's own costs. Each landmark needs one forward and one reverse Dijkstra run,
+so eight runs per profile. That is how ALT sees the stairs, penalties and detours that haversine cannot.
+
+\begin{claim}[Manhattan distance is not admissible here]
+Take a straight diagonal segment of length $d$. Its north to south plus east to west distance can reach $\sqrt2\,d$. So
+$h$ can exceed the true remaining cost.
+\end{claim}
+\noindent The tests in \texttt{tests/test\_research.py} check all three claims on every node of the sample campus, for
+all 32 profile combinations.
+
+\subsection{Implementation}
+The system is about 1,800 lines of Python. It covers the graph model, search, elevation, crowding, the OpenStreetMap
+loader, the sample campus, the experiments and a command line tool. It uses matplotlib for figures and OSMnx for real
+campuses. The demo is a single HTML file that runs offline with a JavaScript copy of the search. A test checks that it
+gives the same costs and expansions as the Python code. The suite has 46 tests. They cover graph building, correctness
+against Dijkstra, admissibility and consistency on every node, Pohl's bound and the JavaScript and Python match.
+
+% 4 EXPERIMENTS
+\section{Experimental Design and Results}
+\label{sec:results}
+
+\subsection{Setup}
+\paragraph{Instances.} (i) On the sample campus we use all $12\times11=132$ ordered pairs of buildings, plus 300
+random node pairs. (ii) The heuristic and weighted A* studies use 300 random queries per setting. (iii) A batch study
+runs 300 random building trips under each of the 32 profile combinations and six algorithm setups, 57,600 runs in
+total. (iv) Synthetic campuses of 98, 399, 1,600 and 6,399 nodes get 100 queries each, and the weighted A* sweep on 6,399
+nodes gets 200. (v) The University of Windsor graph gets 300 building trips and 300 random queries. Every random draw is
+seeded (\texttt{seed=1}).
+
+\paragraph{Reference point.} Dijkstra's algorithm is exact when costs are not negative. We use it as the reference for
+optimality and search effort. For detours the reference is the shortest route between the same two places.
+
+\paragraph{Metrics.} We report the share of trips whose route changed and the detour in extra metres as a percentage of
+the shortest route. Hazard avoided is the drop in metres of the targeted hazard compared with the shortest route. That
+means stairs or steep grade, unlit metres, uncovered metres, crowd weighted metres or metres climbed. We also report
+nodes expanded, the ratio of A* to Dijkstra expansions, heuristic tightness $h(s)/C^*$, the optimality rate, mean excess
+cost over Dijkstra and runtime in milliseconds.
+
+\paragraph{Environment.} The sample and synthetic results come from \texttt{python main.py research},
+\texttt{compare}, \texttt{scale} and \texttt{batch}. For this report we reran the tests (46 passed) and
+\texttt{research} in a fresh Python~3.13 setup. Every count, percentage and node expansion came out the same. Only the
+millisecond timings changed. The Windsor results come from a run on a team member's laptop on 2~December~2026.
+Runtimes are Python clock times on one machine, so treat them as rough. Node expansions are the main effort measure.
+
+\subsection{What each profile costs and buys (Q1 and Q2)}
+
+\begin{table}[t]
+\centering
+\caption{Detour study on the sample campus with 132 building trips. The median detour counts only trips whose route
+changed. Avoided is the drop in the profile's target hazard compared with the shortest route.}
+\label{tab:detours}
+\footnotesize
+\begin{tabular}{@{}lrrrrl@{}}
+\toprule
+Profile & Changed & Mean detour & Median (changed) & Max & Hazard avoided \\
+\midrule
+step free         & 42.4\% & +16.5\% (+1.14 min) & +20.7\% & +109\% & 100\% stairs or steep \\
+night             & 48.5\% & +5.6\% (+0.50 min)  & +8.1\%  & +45\%  & 72\% unlit m \\
+dry               & 50.0\% & +3.4\% (+0.36 min)  & +5.5\%  & +30\%  & 17\% uncovered m \\
+class change rush & 39.4\% & +5.0\% (+0.54 min)  & +8.7\%  & +62\%  & 23\% crowd exposure \\
+hill aware time   & 12.9\% & +0.5\% (+0.07 min)  & +3.7\%  & +11\%  & 10\% climbing \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{detours.png}
+\caption{Cost, benefit and search effect of each profile over 132 building trips on the sample campus. Cost is mean
+extra distance. Benefit is the share of the hazard avoided. Search effect is A* nodes expanded compared with the
+shortest profile.}
+\label{fig:detours}
+\end{figure}
+
+\paragraph{Findings.} Table~\ref{tab:detours} and Figure~\ref{fig:detours} show the results. Step free costs the most.
+It changes 42\% of trips. When it does, it adds a median of 21\% to the walk, and the worst case is +109\%. Night
+routing changes half the trips for only 5.6\% more distance and removes 72\% of unlit metres. The dry route also changes
+half the trips but removes only 17\% of uncovered metres. The hill aware profile rarely changes the route (13\%) and
+saves 10\% of climbing. No profile cut off any building pair on the sample campus. On 300 random node pairs the
+pattern holds. Step free changes 38\% of routes with a mean detour of 14.9\%.
+
+The opening example shows step free routing in a single trip. Health Center to Main Library is 557\,m by the shortest
+route, or 7.0\,min at 80\,m/min, and it includes an 11.3\% grade. The step free route is 994\,m, or 12.4\,min. That is
+437\,m or 78\% more. A* expanded 10 nodes on the shortest profile and 50 on step free. Dijkstra expanded 31 and 71.
+
+\subsection{How the profile changes the search (Q3)}
+
+\begin{table}[t]
+\centering
+\caption{A* with scaled haversine under each profile, 132 building trips on the sample campus.}
+\label{tab:search}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Profile & A* nodes expanded & vs.\ shortest profile & A* / Dijkstra & Tightness $h(s)/C^*$ \\
+\midrule
+shortest          & 18.0 & 1.00$\times$ & 0.41 & 0.73 \\
+step free         & 21.4 & 1.19$\times$ & 0.49 & 0.64 \\
+night             & 20.7 & 1.15$\times$ & 0.46 & 0.64 \\
+dry               & 25.8 & 1.43$\times$ & 0.58 & 0.49 \\
+class change rush & 28.1 & 1.56$\times$ & 0.63 & 0.46 \\
+hill aware time   & 22.8 & 1.27$\times$ & 0.52 & 0.60 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings.} With the same distance heuristic, every profile other than shortest makes A* work harder
+(Table~\ref{tab:search}). Tightness falls from 0.73 under shortest to 0.46 under rush. Nodes expanded rise by 15 to
+56\%. A* still beats Dijkstra, but by less, with the ratio rising from 0.41 to 0.63. Two profiles hurt the heuristic
+most. Dry penalises every uncovered segment. Rush penalises most segments near busy buildings, and about 71\% of edges
+have $\kappa>0.1$.
+
+\subsection{A heuristic that knows the profile (Q4)}
+
+\begin{table}[t]
+\centering
+\caption{Heuristic study with 300 random queries per profile on the sample campus. Exp. is the mean number of nodes
+expanded. The ratio compares with $h=0$. Opt. is the share of queries that match Dijkstra's cost.}
+\label{tab:heuristics}
+\small
+\begin{tabular}{@{}l rr rrr rrr rr@{}}
+\toprule
+ & \multicolumn{1}{c}{$h=0$} & \multicolumn{3}{c}{Haversine} & \multicolumn{3}{c}{Manhattan} & \multicolumn{2}{c}{ALT ($k=4$)} \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-10}
+Profile & Exp. & Exp. & ratio & $h/C^*$ & Exp. & Opt. & $h/C^*$ & Exp. & $h/C^*$ \\
+\midrule
+shortest  & 39.6 & 14.0 & 0.35 & 0.75 & 10.2 & 85.7\% & 0.94 & 8.7 & 0.95 \\
+step free & 38.1 & 17.0 & 0.45 & 0.66 & 13.0 & 90.7\% & 0.83 & 9.6 & 0.93 \\
+dry       & 39.6 & 20.8 & 0.52 & 0.52 & 17.1 & 100\%  & 0.65 & 9.0 & 0.94 \\
+hill aware& 39.4 & 18.3 & 0.47 & 0.61 & 14.1 & 99.3\% & 0.76 & 8.5 & 0.96 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.64\textwidth]{heuristics.png}
+\caption{Mean nodes expanded by A* under four heuristics and four profiles, 300 random queries each. Labels on the
+Manhattan bars give its optimality rate where it is below 100\%.}
+\label{fig:heuristics}
+\end{figure}
+
+\paragraph{Findings.} ALT was optimal in every query. It expanded 8.5 to 9.6 nodes whatever the profile
+(Table~\ref{tab:heuristics}, Figure~\ref{fig:heuristics}). That is 22 to 25\% of Dijkstra's count, with tightness of
+0.93 to 0.96. With haversine the profile penalty shows up as 14.0 to 20.8 nodes. With ALT it almost disappears, at 8.5
+to 9.6. Manhattan expanded fewer nodes than haversine. But it returned a worse route in 14.3\% of shortest profile
+queries and 9.3\% of step free queries, with a mean excess cost of 0.42\% and 0.18\%. Under the dry profile it was
+optimal in all 300 queries.
+
+The batch study over all 32 profile combinations, with 300 trips each, confirms this. A* with haversine and A* with ALT
+were optimal in every trip of every setting. Haversine expanded 0.40 to 0.88 of Dijkstra's nodes and ALT 0.26 to 0.31.
+Manhattan's optimality ranged from 84.7\% to 100\% (mean 98.4\%). Greedy best first ranged from 18.0\% to 28.7\% (mean
+28.6\%). Weighted A* with $w=1.5$ ranged from 48.7\% to 100\% (mean 84.6\%).
+
+\subsection{Weighted A* trades quality for effort (Q5)}
+
+\begin{table}[t]
+\centering
+\caption{Weighted A* sweep with the shortest profile and haversine. Extra is mean excess cost over Dijkstra. Max is the
+worst query. Pohl's bound is $(w-1)\times100\%$.}
+\label{tab:wastar}
+\small
+\begin{tabular}{@{}l rrrr rrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{Sample campus (75 nodes, 300 queries)} & \multicolumn{4}{c}{Synthetic (6,399 nodes, 200 queries)} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+$w$ & Expanded & Extra & Max & Optimal & Expanded & Extra & Max & Optimal \\
+\midrule
+1 (A*) & 14.0 & 0.00\% & 0.0\%   & 100\%  & 936.5 & 0.00\% & 0.0\%  & 100\% \\
+1.1    & 12.0 & 0.05\% & 3.6\%   & 93.3\% & 698.7 & 0.03\% & 0.6\%  & 79.5\% \\
+1.25   & 10.5 & 0.44\% & 5.7\%   & 74.0\% & 351.5 & 0.97\% & 5.7\%  & 17.0\% \\
+1.5    &  8.7 & 1.37\% & 26.7\%  & 62.0\% &  70.2 & 3.87\% & 13.2\% & 4.0\% \\
+2      &  7.6 & 3.02\% & 26.7\%  & 51.0\% &  56.1 & 5.43\% & 13.9\% & 3.0\% \\
+3      &  7.2 & 4.27\% & 50.4\%  & 46.0\% &  54.9 & 6.30\% & 18.1\% & 4.0\% \\
+5      &  7.1 & 5.25\% & 54.2\%  & 44.3\% &  54.8 & 7.43\% & 25.4\% & 3.5\% \\
+greedy &  7.1 & 8.63\% & 108.0\% & 40.7\% &  54.9 & 9.22\% & 26.6\% & 2.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Findings.} On the campus of 6,399 nodes, $w=1.25$ cut nodes expanded by 62\% compared with A*, from 936.5 to
+351.5. The mean path cost rose by only 0.97\%. With $w=1.5$ the cut was 93\% for 3.87\% extra cost
+(Table~\ref{tab:wastar}, and Figure~\ref{fig:wastar} in Appendix~\ref{app:extra}). On the campus of 75 nodes the same
+weights saved only a few nodes per query, and every method ran in under 0.1\,ms. The worst query always stayed within
+Pohl's bound $w\cdot C^*$. At $w=1.5$ on the large graph only 4\% of routes were optimal. Yet the mean excess stayed under 4\%.
+
+\subsection{Algorithm baselines and scaling}
+
+On the sample campus with the shortest profile and 300 queries, A* was optimal every time. It expanded 14.0 nodes
+against Dijkstra's 39.6, a ratio of 0.35. Greedy best first expanded 7.1 nodes but was optimal in only 40.7\% of
+queries, with a mean excess of 8.6\%. BFS was optimal in 49.0\% and expanded slightly more than Dijkstra. Across the six
+profiles, greedy best first's mean excess cost ranged from 7.5\% (step free) to 25.3\% (night). BFS ranged from 3.4\%
+to 36.9\%. Neither one looks at penalties. On the synthetic campuses (Figure~\ref{fig:scaling} in
+Appendix~\ref{app:extra}) the ratio of A* to Dijkstra expansions fell slowly with size. It went from 0.34 at 98 nodes to
+0.29 at 6,399 nodes. At that size A* expanded 845 nodes in 3.0\,ms and Dijkstra 2,954 in 6.3\,ms. Greedy's optimality
+fell from 40\% to 5\% over the same range.
+
+\subsection{Replication on the University of Windsor}
+
+\begin{table}[t]
+\centering
+\caption{University of Windsor OpenStreetMap walking graph with 648 nodes and 1,654 edges. Detours use 300 building
+trips and heuristics use 300 random queries.}
+\label{tab:windsor}
+\small
+\begin{tabular}{@{}l rrrr l rr@{}}
+\toprule
+Profile & Unreach. & Changed & Mean detour & Max & Hazard avoided & A*/Dij. & $h/C^*$ \\
+\midrule
+shortest   & 0\%  & 0\%    & 0.0\%  & 0\%    & none & 0.38 & 0.71 \\
+step free  & 30.0\% & 84.3\% & +18.4\% & +122\% & 100\% stairs & 0.47 & 0.60 \\
+night      & 0\%  & 26.7\% & +1.0\% & +41\%  & 28\% unlit & 0.41 & 0.66 \\
+dry        & 0\%  & 36.3\% & +0.8\% & +9\%   & 6\% uncovered & 0.62 & 0.46 \\
+rush       & 0\%  & 66.3\% & +2.8\% & +26\%  & 21\% crowd & 0.64 & 0.46 \\
+hill aware & 0\%  & 52.7\% & +0.5\% & +5\%   & 11\% climbing & 0.51 & 0.57 \\
+\midrule
+\multicolumn{8}{@{}p{0.95\textwidth}@{}}{\emph{Heuristics with the shortest profile.} $h=0$ 320.0 nodes, haversine 106.8 (0.33$\times$),
+ALT 51.0 (0.16$\times$, 100\% optimal), Manhattan 72.5 (32.7\% optimal).}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{subfigure}{0.4\textwidth}\includegraphics[width=\linewidth]{windsor_shortest.png}\caption{shortest, 425 m with stairs}\end{subfigure}
+\hspace{0.05\textwidth}
+\begin{subfigure}{0.4\textwidth}\includegraphics[width=\linewidth]{windsor_stepfree.png}\caption{step free, 495 m and no stairs}\end{subfigure}
+\caption{Erie Hall to Leddy Library on the University of Windsor map, from the team's demo. Green is the route. Blue
+dots are nodes A* expanded and orange rings are the frontier. Map data \copyright\ OpenStreetMap contributors.}
+\label{fig:routes}
+\end{figure}
+
+\paragraph{Findings.} The real campus shows the same patterns (Table~\ref{tab:windsor}). Penalties again loosen the
+distance heuristic, with tightness falling from 0.71 to 0.46. The A* to Dijkstra ratio rises from 0.38 to 0.64. ALT was
+optimal in every query and expanded 0.16 to 0.19 of Dijkstra's nodes across the four profiles tested. That gain is
+bigger than on the sample campus. Manhattan did far worse than on the sample campus. It was optimal in only 32.7\% of
+shortest profile queries and 47.3\% of step free queries. In the team's demo (Figure~\ref{fig:routes}) Erie Hall to
+Leddy Library is 425\,m by the shortest route, which uses stairs. The step free route is 495\,m. The biggest difference
+is reachability. 30\% of building trips had no step free route at all, and 84\% of the rest changed. On the sample
+campus none were cut off, but only because we added a switchback ramp to Library Hill on purpose. Without it the
+Library had no step free route.
+
+% 5 DISCUSSION
+\section{Discussion and Critical Analysis}
+\label{sec:discussion}
+
+\paragraph{What we expected and what happened.} We expected step free to cost the most and dry and night routing to
+cost a few percent (Q1). That held on both campuses. We also expected each profile to remove most of the hazard it
+targets (Q2). That held only for step free and for night on the sample campus. Step free removes 100\% by design,
+because forbidden edges cost $\infty$. Night removed 72\%. The dry, rush and hill aware profiles removed only 10 to 23\%
+of their hazard, and on Windsor night routing removed only 28\%. So the hypothesis was wrong for soft penalties. The
+reason is simple. A profile can only use the shelter, lighting or flat ground that exists. Only 10.6\% of the sample
+campus is covered. A dry route cannot keep you dry. It can only pick the driest route available. The campus layout sets
+this limit, and no search algorithm can remove it.
+
+\paragraph{Why the heuristic gets looser.} Haversine is a lower bound on distance. Every multiplier above one raises the
+true cost $C^*$ but leaves $h$ the same. So tightness falls roughly with the number of penalised metres an optimal route
+must cross. That explains the pattern. Rush and dry penalise most of the network and hurt the most. Step free only
+blocks a few edges and hurts the least. ALT avoids the problem because it builds its bounds from the profile's own
+costs. A router that serves many profiles should store landmarks for each one. On a campus that costs eight Dijkstra
+runs and eight numbers per node.
+
+\paragraph{What an inadmissible heuristic costs.} Manhattan shows the price. On the sample campus, which is close to a
+grid, it was usually right and a bit faster. On the irregular Windsor network it was wrong in two thirds of shortest
+profile queries. The extra cost per wrong route was small, under 1.5\% on average. But a planner that is silently wrong a
+third of the time is not good enough for an accessibility service. Under the dry profile Manhattan was optimal in all
+300 sample campus queries. The 1.6$\times$ penalty probably pushes the true cost above Manhattan's overestimate. We saw
+this happen, but nothing guarantees it.
+
+\subsection{Limitations and threats to validity}
+\label{sec:limits}
+\begin{itemize}
+  \item \textbf{Synthetic main testbed.} Most numbers come from a sample campus we built by hand. We placed its hills,
+  stairs, ramp, arcade and unlit paths. Its detour numbers describe that campus, not campuses in general. The Windsor
+  run helps, but it is one campus and one run.
+  \item \textbf{Data quality.} OpenStreetMap tags for stairs, lighting and cover are incomplete~\cite{mobasheri2018}.
+  Untagged edges count as lit and uncovered. Elevation comes from a 30\,m grid, which is coarser than many path
+  segments. Some of the 30\% of Windsor trips with no step free route may come from missing ramps, elevators or indoor
+  links in the map, not real barriers. We have not checked this on the ground.
+  \item \textbf{Slope limit.} We use the ADA ramp limit of 1 in 12. Ontario's AODA standard is stricter at 1 in 15. A
+  lower limit can only remove step free edges, so our step free numbers are optimistic for Ontario.
+  \item \textbf{Penalty weights are our choice.} We picked the 3$\times$, 1.6$\times$ and $(1+2\kappa)$ multipliers, the
+  90\,m crowd radius and the 0.4 crowd slowdown. Other weights would change the detour and hazard numbers. They would
+  not change the admissibility results, which hold for any multiplier of at least $\alpha_P$.
+  \item \textbf{Crowding is an estimate.} We did not measure foot traffic. Crowd levels depend only on distance to
+  chosen buildings.
+  \item \textbf{Walking speeds are assumed.} Predicted times use a pace of 80\,m/min and an assumed crutch pace of
+  50\,m/min.
+  \item \textbf{No user study.} We did not ask people who rely on step free routes to judge ours.
+\end{itemize}
+
+% 6 CONCLUSION
+\section{Conclusions and Future Work}
+\label{sec:conclusion}
+
+On our sample campus a step free route changes four in ten trips. It adds a sixth to the distance on average and can
+double it. Night routing removes most dark walking for about 6\% more distance. Dry, crowd avoiding and hill aware routes
+cost little, but the campus limits what they can do. Penalties the straight line heuristic cannot see make A* expand up
+to 56\% more nodes. ALT removes that cost and stays optimal. Manhattan is inadmissible and returns wrong routes. The
+Windsor run shows the same patterns, and 30\% of its building trips have no step free route in the map data. We
+answered all five questions with measured results.
+
+\paragraph{Future work.} We will check the Windsor step free gaps on the ground. We will add indoor links, elevators
+and real crowd counts. We will show a set of best tradeoffs, such as distance against dryness, instead of one weighted
+cost. We will run a user study. And for buildings with many floors we will test learned heuristics such as
+FastMap~\cite{cohen2017}.
+
+% REFERENCES
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+% APPENDICES
+\appendix
+\section{Team Contribution Statement}
+\label{app:team}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+Member & Contributions \\
+\midrule
+Hargun Singh & Built A* and the other search algorithms, the campus graph and the crowd model. Presented the problem,
+the research question, the background on A* and the conclusion. \\
+Shivam Khajuria & Ran the experiments and built the charts, the command line tool and the experiment tests. Presented
+the experimental design, the results and our progress. \\
+Aryankumar R. Patel & Built the OpenStreetMap and elevation loading, the sample campus and the interactive demo.
+Presented the live demo. \\
+Duc Hien Nguyen & Wrote the literature review and the tests for the search code. Presented related work, the map to
+graph method, next steps and limitations. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Generative AI Use Disclosure}
+\label{app:ai}
+\noindent The team used Anthropic's Claude, an AI assistant, in two main ways.
+\begin{enumerate}
+  \item \textbf{Coding help.} Claude helped with parts of the code. It did not write the system alone. The team built,
+  ran and tested the code and checked every AI suggestion before keeping it.
+  \item \textbf{Understanding the topic.} The team asked Claude to explain search concepts and related work while
+  learning the material.
+\end{enumerate}
+Claude also produced a first draft of this report from the team's code, result files and notes. Every number in it
+comes from the team's experiment outputs, and we reran the experiments to confirm they reproduce. The team reviewed and
+edited the report and takes responsibility for its content.
+
+\section{Supporting Results}
+\label{app:extra}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\textwidth]{weighted_astar_tradeoff.png}
+\caption{Weighted A* tradeoff. Mean extra path cost against nodes expanded as a share of Dijkstra, for the sample
+campus and a synthetic campus of 6,399 nodes.}
+\label{fig:wastar}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.75\textwidth]{scaling.png}
+\caption{Search effort on synthetic campuses of 98 to 6,399 nodes, 100 queries per size.}
+\label{fig:scaling}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\begin{subfigure}{0.3\textwidth}\includegraphics[width=\linewidth]{windsor_network.png}\caption{Windsor walking graph}\end{subfigure}
+\hfill
+\begin{subfigure}{0.66\textwidth}\includegraphics[width=\linewidth]{windsor_demo.png}\caption{interactive demo}\end{subfigure}
+\caption{The University of Windsor walking network with 648 nodes, and the browser demo from the presentation. Map
+data \copyright\ OpenStreetMap contributors.}
+\label{fig:windsor}
+\end{figure}
+
+\section{Reproducing the Results}
+\label{app:repro}
+Run these from the \texttt{campus-astar} folder with Python 3.10 or newer.
+\begin{verbatim}
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest -q tests          # 46 passed
+python main.py research            # Tables 2 to 5, Figs 1, 3, 4
+python main.py compare             # algorithm baselines
+python main.py scale               # Fig 5
+python main.py batch --trips 300 --combos all   # batch study, 32 settings
+python main.py route "Health Center" "Main Library" --profile accessible
+python main.py research --place "University of Windsor, Windsor,
+    Ontario, Canada" --hubs <busy buildings>       # Table 6
+\end{verbatim}
+For the crowd profile, \verb|--hubs| takes the names of the buildings that get busy between classes. Results go to
+\texttt{results/}. Source code is at \href{https://github.com/HargunSingh12/campus-astar}{github.com/HargunSingh12/campus-astar}.
+Watch the \href{https://www.youtube.com/watch?v=PguA8ptUZjQ}{demo video on YouTube}.
+
+\end{document}
