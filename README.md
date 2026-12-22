@@ -4,9 +4,7 @@ COMP 8700 Intro to AI final project, Fall 2026. Team T07 is Hargun Singh, Shivam
 Aryankumar R. Patel and Duc Hien Nguyen. We use the University of Windsor map, plus an offline
 sample campus for testing.
 
-* [Source code on GitHub](https://github.com/HargunSingh12/campus-astar)
 * [Demo video on YouTube](https://www.youtube.com/watch?v=PguA8ptUZjQ)
-* [Final report (PDF)](report/Final_Research_Report.pdf), with its LaTeX source in [`report/`](report/)
 
 **Research question.** When a walking route has to be step free, dry, lit, away from crowds or hill aware, how much
 longer is it than the plain shortest route? What do you get for the extra metres? And how does the new cost function
@@ -173,7 +171,7 @@ projector, and F11 gives full screen on a small laptop. Everything technical is 
   animate, step once or run instantly. It shows places checked (nodes expanded), frontier size, a "Runs so far" table and
   **Test many trips at once**, which runs batch mode and lets you copy the CSV.
 
-| On the page | In the code and report |
+| On the page | In the code |
 |---|---|
 | Shortest, Fastest, Rain, Night, Avoid crowds, Wheelchair friendly | shortest, time (hill aware), rain (dry), night, crowded, accessible (step free) |
 | places checked, next in line | nodes expanded, frontier |
@@ -192,7 +190,7 @@ projector, and F11 gives full screen on a small laptop. Everything technical is 
   crutch and wheelchair paces are assumptions. Replace them with measured data when you have it.
 * **Heuristics.** Straight line distance is scaled by 0.84 in hill aware mode, because the fastest walking speed is
   6 km/h on a gentle downhill. ALT landmarks use the current setting's own costs in both directions. Manhattan is an
-  inadmissible control we added on purpose. The proofs are in the report and in WRITEUP.md §4. The tests check them on
+  inadmissible control we added on purpose. The proofs are in WRITEUP.md §4. The tests check them on
   every node in all 32 settings.
 
 ## 8. Files
@@ -213,6 +211,5 @@ projector, and F11 gives full screen on a small laptop. Everything technical is 
 | `tests/` | 46 tests, including checks that the demo's JavaScript matches the Python |
 | `results/`, `demo/` | Outputs. The zip has them for the sample campus, and you get yours when you run the commands |
 | `WRITEUP.md` | Longer write up with the question, method, proofs, results, literature and slide notes |
-| `report/` | Final research report with the PDF, `main.tex`, `references.bib` and figures |
 | `slides/Context_Aware_Campus_Routing.pptx` | Presentation deck |
 | `UPDATE_WINDOWS.md` | How to update this folder from a new zip without deleting anything |
